@@ -225,9 +225,17 @@ tooltip label {
     padding: 0px;
 }
 
+/* pill separator: kolapsin space glyph di l_end/r_end biar jarak antar pill
+   cuma dari margin (font-size 0 + line-height 1) — jangan 0 total, sisain
+   napas dikit biar pil gak dempet */
+#custom-l_end,
+#custom-r_end {
+    font-size: 0px;
+}
+
 #custom-r_end {
     border-radius: 0px 5px 5px 0px;
-    margin-right: 3px;
+    margin-right: 5px;
     margin-left: 0px;
     padding: 0px;
     min-width: 0px;
@@ -235,7 +243,7 @@ tooltip label {
 
 #custom-l_end {
     border-radius: 5px 0px 0px 5px;
-    margin-left: 3px;
+    margin-left: 5px;
     margin-right: 0px;
     padding: 0px;
     min-width: 0px;
