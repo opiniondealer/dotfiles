@@ -35,14 +35,12 @@ PanelWindow {
 
     property bool shouldShow: false
 
-    screen: {
-        const fm = QsServices.Hypr.focusedMonitor
-        if (fm) {
-            for (const s of Quickshell.screens)
-                if (s.name === fm.name) return s
-        }
-        return Quickshell.screens[0]
-    }
+    // Follow the focused monitor. Reading the name through a plain property
+    // binding keeps this reactive: Hyprland.focusedMonitor changes notify the
+    // binding, which re-resolves the matching Quickshell screen.
+    readonly property string targetScreenName: QsServices.Hypr.focusedMonitorName
+    screen: Quickshell.screens.find(s => s.name === targetScreenName)
+        ?? Quickshell.screens[0]
 
     anchors { top: true; right: true }
     margins { right: 12; top: 12 }
@@ -88,7 +86,7 @@ PanelWindow {
         Rectangle {
             id: panel
             anchors.fill: parent
-            radius: 22
+            radius: 0
             color: root.cSurface
             opacity: root.shouldShow ? 1.0 : 0.0
             scale: root.shouldShow ? 1.0 : 0.92
@@ -112,19 +110,11 @@ PanelWindow {
                     Layout.fillWidth: true
                     spacing: 12
 
-                    Rectangle {
-                        Layout.preferredWidth: 36
-                        Layout.preferredHeight: 36
-                        radius: 12
-                        color: Qt.rgba(root.cPrimary.r, root.cPrimary.g, root.cPrimary.b, 0.15)
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "󰂯"
-                            font.family: "Material Design Icons"
-                            font.pixelSize: 18
-                            color: root.cPrimary
-                        }
+                    Text {
+                        text: "󰂯"
+                        font.family: "Material Design Icons"
+                        font.pixelSize: 20
+                        color: root.adapter?.enabled ? root.cPrimary : root.cOnSurfaceVariant
                     }
 
                     ColumnLayout {
@@ -159,14 +149,14 @@ PanelWindow {
                     Rectangle {
                         Layout.preferredWidth: 44
                         Layout.preferredHeight: 24
-                        radius: 12
+                        radius: 0
                         color: root.adapter?.enabled
                             ? root.cPrimary
                             : Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.15)
                         Behavior on color { ColorAnimation { duration: 150 } }
 
                         Rectangle {
-                            width: 18; height: 18; radius: 9
+                            width: 18; height: 18
                             anchors.verticalCenter: parent.verticalCenter
                             x: root.adapter?.enabled ? parent.width - width - 3 : 3
                             color: "#ffffff"
@@ -185,7 +175,7 @@ PanelWindow {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
-                    radius: 12
+                    radius: 0
                     color: scanArea.pressed
                         ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12)
                         : scanArea.containsMouse
@@ -234,7 +224,7 @@ PanelWindow {
                     Layout.preferredHeight: root.devices.length > 0
                         ? Math.min(deviceList.contentHeight + 8, 260)
                         : 96
-                    radius: 16
+                    radius: 0
                     color: root.cSurfaceContainerHigh
                     clip: true
 
@@ -254,7 +244,7 @@ PanelWindow {
 
                             width: deviceList.width
                             height: 52
-                            radius: 12
+                            radius: 0
                             color: itemArea.pressed
                                 ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12)
                                 : itemArea.containsMouse
@@ -314,7 +304,7 @@ PanelWindow {
                                 Rectangle {
                                     Layout.preferredWidth: 28
                                     Layout.preferredHeight: 28
-                                    radius: 14
+                                    radius: 0
                                     color: actionArea.pressed
                                         ? Qt.rgba(root.cPrimary.r, root.cPrimary.g, root.cPrimary.b, 0.15)
                                         : "transparent"
@@ -379,7 +369,7 @@ PanelWindow {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
-                    radius: 12
+                    radius: 0
                     color: settingsArea.pressed
                         ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12)
                         : settingsArea.containsMouse

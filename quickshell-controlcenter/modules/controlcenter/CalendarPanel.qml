@@ -120,14 +120,12 @@ PanelWindow {
     }
 
     // --- window -------------------------------------------------------------
-    screen: {
-        const fm = QsServices.Hypr.focusedMonitor
-        if (fm) {
-            for (const s of Quickshell.screens)
-                if (s.name === fm.name) return s
-        }
-        return Quickshell.screens[0]
-    }
+    // Follow the focused monitor. Reading the name through a plain property
+    // binding keeps this reactive: Hyprland.focusedMonitor changes notify the
+    // binding, which re-resolves the matching Quickshell screen.
+    readonly property string targetScreenName: QsServices.Hypr.focusedMonitorName
+    screen: Quickshell.screens.find(s => s.name === targetScreenName)
+        ?? Quickshell.screens[0]
 
     anchors { top: true; left: true }
     margins { left: 12; top: 12 }
@@ -180,7 +178,7 @@ PanelWindow {
         Rectangle {
             id: panel
             anchors.fill: parent
-            radius: 22
+            radius: 0
             color: root.cSurface
             opacity: root.shouldShow ? 1.0 : 0.0
             scale: root.shouldShow ? 1.0 : 0.92
@@ -222,7 +220,7 @@ PanelWindow {
                     Rectangle {
                         Layout.preferredWidth: 30
                         Layout.preferredHeight: 26
-                        radius: 7
+                        radius: 0
                         color: prevArea.containsMouse
                             ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.10)
                             : "transparent"
@@ -259,7 +257,7 @@ PanelWindow {
                     Rectangle {
                         Layout.preferredWidth: 30
                         Layout.preferredHeight: 26
-                        radius: 7
+                        radius: 0
                         color: nextArea.containsMouse
                             ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.10)
                             : "transparent"
@@ -343,7 +341,7 @@ PanelWindow {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 30
-                    radius: 9
+                    radius: 0
                     color: todayArea.containsMouse
                         ? Qt.rgba(root.cPrimary.r, root.cPrimary.g, root.cPrimary.b, 0.14)
                         : "transparent"

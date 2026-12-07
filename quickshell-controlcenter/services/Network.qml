@@ -23,6 +23,55 @@ Singleton {
     // Consumer visibility control - set to false to pause polling when UI is hidden
     property bool pollingActive: true
 
+    // ---- Live metrics (only sampled while a panel is open) ----
+    // Ping uses a single persistent `ping -i 1` process (no fork storm);
+    // rates are sampled from /proc/net/dev once per second.
+    property bool metricsActive: false
+    readonly property string ipAddress: _ipAddress
+    readonly property string gateway: _gateway
+    readonly property string wifiInterface: _iface
+    property string _ipAddress: ""
+    property string _gateway: ""
+    property string _iface: ""
+    property real pingMs: -1          // -1 = no reply yet
+    property int packetLoss: 0        // percent since metrics started
+    property real downRate: 0         // bytes/sec
+    property real upRate: 0           // bytes/sec
+    property int _pingOk: 0
+    property int _pingLost: 0
+    property real _lastRx: -1
+    property real _lastTx: -1
+    property real totalDown: 0      // cumulative bytes since boot
+    property real totalUp: 0
+
+    function startMetrics(): void {
+        metricsActive = true
+        _pingOk = 0
+        _pingLost = 0
+        packetLoss = 0
+        pingMs = -1
+        _lastRx = -1
+        _lastTx = -1
+        downRate = 0
+        upRate = 0
+        routeProc.running = true
+    }
+
+    function stopMetrics(): void {
+        metricsActive = false
+        pingProc.running = false
+    }
+
+    function _pingRestart(): void {
+        if (!metricsActive || !_gateway) {
+            pingProc.running = false
+            return
+        }
+        pingProc.command = ["ping", "-i", "1", "-W", "1", _gateway]
+        pingProc.running = false
+        Qt.callLater(() => { if (metricsActive) pingProc.running = true })
+    }
+
     function enableWifi(enabled: bool): void {
         const cmd = enabled ? "on" : "off";
         enableWifiProc.exec(["nmcli", "radio", "wifi", cmd]);
@@ -70,6 +119,12 @@ Singleton {
     
     function isNetworkSaved(ssid: string): bool {
         return savedNetworks.includes(ssid);
+    }
+
+    function forgetNetwork(ssid: string): void {
+        if (!ssid || ssid.trim().length === 0) return
+        QsServices.Logger.info("Network", `Forgetting network: ${ssid}`)
+        forgetProc.exec(["nmcli", "connection", "delete", "id", ssid])
     }
 
     function disconnectFromNetwork(): void {
@@ -145,6 +200,14 @@ Singleton {
     }
 
     Process {
+        id: forgetProc
+        onExited: {
+            refreshSavedNetworks()
+            getNetworks.running = true
+        }
+    }
+
+    Process {
         id: disconnectProc
         stdout: SplitParser {
             onRead: getNetworks.running = true
@@ -181,6 +244,94 @@ Singleton {
 
     property var _prevSavedNetworks: []
     
+    // Default route: gateway + wifi interface, then the interface IP.
+    Process {
+        id: routeProc
+        command: ["sh", "-c", "ip route show default; ip -4 addr show"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let gw = ""
+                let iface = ""
+                let ip = ""
+                const lines = text.split("\n")
+                for (const line of lines) {
+                    const t = line.trim()
+                    if (t.startsWith("default ") && !gw) {
+                        const m = t.match(/default via (\S+) dev (\S+)/)
+                        if (m) { gw = m[1]; iface = m[2] }
+                    } else if (iface && t.startsWith("inet ")) {
+                        const m = t.match(/inet (\S+) dev (\S+)/)
+                        if (m && m[2] === iface && !ip) ip = m[1]
+                    }
+                }
+                const changed = gw !== root._gateway
+                root._gateway = gw
+                root._iface = iface
+                root._ipAddress = ip
+                if (changed || !pingProc.running) root._pingRestart()
+            }
+        }
+    }
+
+    // Persistent ping: one process, one reply parsed per second.
+    Process {
+        id: pingProc
+        stdout: SplitParser {
+            onRead: data => {
+                const m = data.match(/time=(\d+\.?\d*)\s*ms/)
+                if (m) {
+                    root._pingOk++
+                    root.pingMs = parseFloat(m[1])
+                } else if (data.indexOf("Unreachable") !== -1 || data.indexOf("100% packet loss") !== -1) {
+                    root._pingLost++
+                }
+                const total = root._pingOk + root._pingLost
+                if (total > 0) root.packetLoss = Math.round(root._pingLost * 100 / total)
+            }
+        }
+        onExited: {
+            // Keep it alive while metrics are shown (e.g. dropped conn).
+            if (root.metricsActive) Qt.callLater(root._pingRestart)
+        }
+    }
+
+    // Per-second throughput sample from /proc/net/dev.
+    Timer {
+        interval: 1000
+        running: root.metricsActive
+        repeat: true
+        onTriggered: rateProc.running = true
+    }
+
+    Process {
+        id: rateProc
+        command: ["cat", "/proc/net/dev"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let rx = 0
+                let tx = 0
+                const lines = text.split("\n")
+                for (const line of lines) {
+                    const t = line.trim()
+                    if (t.indexOf(":") === -1) continue
+                    const dev = t.substring(0, t.indexOf(":")).trim()
+                    if (dev === "lo") continue
+                    const f = t.substring(t.indexOf(":") + 1).trim().split(/\s+/)
+                    rx += parseFloat(f[0]) || 0
+                    tx += parseFloat(f[8]) || 0
+                }
+                if (root._lastRx >= 0) {
+                    root.downRate = Math.max(0, rx - root._lastRx)
+                    root.upRate = Math.max(0, tx - root._lastTx)
+                }
+                root.totalDown = rx
+                root.totalUp = tx
+                root._lastRx = rx
+                root._lastTx = tx
+            }
+        }
+    }
+
     Component.onCompleted: {
         refreshSavedNetworks();
     }

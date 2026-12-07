@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# vmware-hidpi - launch VMware Workstation without the double-scaling.
+#
+# hyprland.conf sets GDK_SCALE=2 / QT_SCALE_FACTOR=2 globally for XWayland apps.
+# VMware is a GTK app and applies those on top of the compositor's fractional
+# scaling, so its UI renders at 2x twice and everything is enormous. Strip the
+# env for this one app; the compositor scaling already makes it crisp.
+exec env -u GDK_SCALE -u GDK_DPI_SCALE -u QT_SCALE_FACTOR \
+    QT_AUTO_SCREEN_SCALE_FACTOR=0 \
+    /usr/bin/vmware "$@"

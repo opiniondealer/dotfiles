@@ -31,7 +31,7 @@ Item {
     Rectangle {
         id: bg
         anchors.fill: parent
-        radius: 18
+        radius: 0
         color: root.active ? Qt.rgba(root.activeColor.r, root.activeColor.g, root.activeColor.b, 0.15) : Qt.rgba(root.textColor.r, root.textColor.g, root.textColor.b, 0.05)
 
         Behavior on color { ColorAnimation { duration: 250; easing.bezierCurve: Material3Anim.standard } }
@@ -65,7 +65,7 @@ Item {
             id: iconContainer
             Layout.preferredWidth: 34
             Layout.preferredHeight: 34
-            radius: root.active ? 11 : 17
+            radius: 0
             color: root.active ? root.activeColor : Qt.rgba(root.textColor.r, root.textColor.g, root.textColor.b, 0.08)
 
             Behavior on radius { NumberAnimation { duration: 300; easing.bezierCurve: Material3Anim.emphasized } }

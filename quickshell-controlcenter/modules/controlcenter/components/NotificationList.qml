@@ -52,7 +52,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 18
+        radius: 0
         color: root.cSurfaceContainer
     }
 
@@ -81,7 +81,7 @@ Item {
                 visible: root.count > 0
                 Layout.preferredWidth: clearAllText.implicitWidth + 20
                 Layout.preferredHeight: 26
-                radius: 13
+                radius: 0
                 color: clearAllMouse.containsMouse
                        ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08)
                        : "transparent"
@@ -135,7 +135,7 @@ Item {
 
                     width: ListView.view.width
                     height: cardItem.implicitHeight + 16
-                    radius: 14
+                    radius: 0
                     color: notifMouse.containsMouse
                            ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08)
                            : root.cSurfaceContainerHigh

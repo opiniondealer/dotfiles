@@ -56,9 +56,9 @@ fi
 echo "$target" > "$STATE_FILE"
 
 # Waybar's configs contain __HOME__ placeholders, so point at the rendered
-# copies install.sh produces (~/.config/dotfiles-rendered/waybar), never at the
+# copies install.sh produces (~/.config/dotfiles-rendered/.config/waybar), never at the
 # raw repo file: the raw one still has __HOME__ and every path in it breaks.
-RENDERED_WAYBAR="$HOME/.config/dotfiles-rendered/waybar"
+RENDERED_WAYBAR="$HOME/.config/dotfiles-rendered/.config/waybar"
 
 case "$target" in
     triple)
@@ -73,9 +73,9 @@ case "$target" in
 esac
 
 # Waybar's configs contain __HOME__ placeholders, so point at the rendered
-# copies install.sh produces (~/.config/dotfiles-rendered/waybar), never at the
+# copies install.sh produces (~/.config/dotfiles-rendered/.config/waybar), never at the
 # raw repo file: the raw one still has __HOME__ and every path in it breaks.
-RENDERED_WAYBAR="$HOME/.config/dotfiles-rendered/waybar"
+RENDERED_WAYBAR="$HOME/.config/dotfiles-rendered/.config/waybar"
 
 case "$target" in
     triple)

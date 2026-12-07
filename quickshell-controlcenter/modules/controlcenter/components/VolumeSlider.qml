@@ -27,7 +27,7 @@ Item {
 
         // M3 Icon Button
         Rectangle {
-            Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 16
+            Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 0
             color: muteMouse.pressed ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12) : muteMouse.containsMouse ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08) : "transparent"
             Behavior on color { ColorAnimation { duration: 150 } }
             scale: muteMouse.pressed ? 0.92 : 1.0
@@ -70,7 +70,7 @@ Item {
                 property real targetHeight: slider.pressed ? 32 : 20
                 width: 20
                 height: targetHeight
-                radius: width / 2
+                radius: 0
                 color: root.cPrimary
 
                 Behavior on height { NumberAnimation { duration: 200; easing.bezierCurve: Material3Anim.emphasized } }

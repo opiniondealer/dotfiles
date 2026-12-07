@@ -18,7 +18,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 18
+        radius: 0
         color: root.cSurfaceContainer
 
         RowLayout {

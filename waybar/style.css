@@ -262,8 +262,8 @@ tooltip label {
     padding-left: 12px;
     padding-right: 8px;
 }
-#network { padding-left: 4px; padding-right: 8px; }
 #bluetooth { padding-left: 4px; padding-right: 4px; }
+#network { padding-left: 4px; padding-right: 8px; }
 #pulseaudio { padding-left: 4px; padding-right: 12px; }
 #cpu { padding-left: 12px; padding-right: 8px; }
 #memory { padding-left: 4px; padding-right: 8px; }
@@ -295,8 +295,8 @@ tooltip label {
 #clock { padding-right: 0px; }
 #custom-controlcenter { padding-left: 4px; padding-right: 12px; }
 #custom-shortcuts { padding-left: 10px; padding-right: 6px; margin: 6px 0 6px 0; }
-#network { padding-left: 8px; padding-right: 6px; margin: 6px 0 6px 0; }
-#bluetooth { padding-left: 4px; padding-right: 4px; margin: 6px 0 6px 0; }
+#bluetooth { padding-left: 6px; padding-right: 4px; margin: 6px 0 6px 0; }
+#network { padding-left: 4px; padding-right: 6px; margin: 6px 0 6px 0; }
 #pulseaudio { padding-left: 2px; padding-right: 12px; margin: 6px 0 6px 0; }
 #cpu { padding-left: 4px; padding-right: 6px; margin: 6px 0 6px 0; }
 #memory { padding-left: 6px; padding-right: 6px; margin: 6px 0 6px 0; }

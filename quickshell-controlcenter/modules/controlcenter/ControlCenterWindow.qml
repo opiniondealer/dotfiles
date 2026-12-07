@@ -38,14 +38,12 @@ PanelWindow {
     }
 
     // Follow the focused monitor (fallback to first screen).
-    screen: {
-        const fm = QsServices.Hypr.focusedMonitor
-        if (fm) {
-            for (const s of Quickshell.screens)
-                if (s.name === fm.name) return s
-        }
-        return Quickshell.screens[0]
-    }
+    // Follow the focused monitor. Reading the name through a plain property
+    // binding keeps this reactive: Hyprland.focusedMonitor changes notify the
+    // binding, which re-resolves the matching Quickshell screen.
+    readonly property string targetScreenName: QsServices.Hypr.focusedMonitorName
+    screen: Quickshell.screens.find(s => s.name === targetScreenName)
+        ?? Quickshell.screens[0]
     anchors { top: true; right: true }
     margins { right: 12; top: 12 }
     
@@ -110,7 +108,7 @@ PanelWindow {
         Rectangle {
             id: panel
             anchors.fill: parent
-            radius: 22
+            radius: 0
             color: root.cSurface
             clip: true
 
@@ -153,7 +151,7 @@ PanelWindow {
                         spacing: 6
 
                         Rectangle {
-                            width: 36; height: 36; radius: 18
+                            width: 36; height: 36; radius: 0
                             color: settingsBtnMouse.pressed ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12) : settingsBtnMouse.containsMouse ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08) : "transparent"
                             Behavior on color { ColorAnimation { duration: 150 } }
                             scale: settingsBtnMouse.pressed ? 0.95 : 1.0
@@ -165,7 +163,7 @@ PanelWindow {
 
 
                         Rectangle {
-                            width: 48; height: 48; radius: 24
+                            width: 48; height: 48; radius: 0
                             color: powerBtnMouse.pressed ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12) : powerBtnMouse.containsMouse ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08) : "transparent"
                             Behavior on color { ColorAnimation { duration: 150 } }
                             scale: powerBtnMouse.pressed ? 0.95 : 1.0

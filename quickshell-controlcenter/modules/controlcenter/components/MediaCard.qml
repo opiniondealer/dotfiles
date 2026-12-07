@@ -27,7 +27,7 @@ Item {
     Rectangle {
         id: bg
         anchors.fill: parent
-        radius: 18
+        radius: 0
         color: pywal ? pywal.surfaceContainerHigh : "#1a1a1a"
         clip: true
 
@@ -40,7 +40,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: 68
                 Layout.preferredHeight: 46
-                radius: 12
+                radius: 0
                 clip: true
                 color: Qt.rgba(root.pywal.foreground.r, root.pywal.foreground.g, root.pywal.foreground.b, 0.05)
 
@@ -90,7 +90,7 @@ Item {
             // M3 FAB (Floating Action Button)
             Rectangle {
                 id: playBtn
-                Layout.preferredWidth: 42; Layout.preferredHeight: 42; radius: 21
+                Layout.preferredWidth: 42; Layout.preferredHeight: 42; radius: 0
                 color: root.pywal.primary
 
                 scale: playMouse.pressed ? 0.90 : 1.0

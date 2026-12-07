@@ -19,7 +19,7 @@
     ],
     "modules-right": [
         "custom/l_end", "tray", "custom/r_end",
-        "custom/l_end", "custom/shortcuts", "network", "bluetooth", "memory", "cpu", "battery", "custom/notification", "custom/controlcenter", "custom/r_end"
+        "custom/l_end", "custom/gpbalance", "custom/shortcuts", "bluetooth", "network", "battery", "custom/controlcenter", "custom/r_end"
     ],
 
     // ---- Control Center (quickshell) ----
@@ -64,6 +64,14 @@
     },
 
     // ---- Shortcut cheatsheet ----
+    "custom/gpbalance": {
+        "exec": "$HOME/.config/hyprdots/scripts/gp-balance.sh",
+        "return-type": "json",
+        "interval": 60,
+        "tooltip": true,
+        "format": "{}",
+        "on-click": "notify-send 'GP Balance' \"$(__HOME__/.config/hyprdots/scripts/gp-balance.sh | jq -r .tooltip)\""
+    },
     "custom/shortcuts": {
         "format": "󰌌",
         "interval": "once",

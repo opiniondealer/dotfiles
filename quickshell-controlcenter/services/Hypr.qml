@@ -13,7 +13,18 @@ Singleton {
 
     readonly property var activeToplevel: Hyprland.activeToplevel
     readonly property var focusedWorkspace: Hyprland.focusedWorkspace
-    readonly property var focusedMonitor: Hyprland.focusedMonitor
+    // Hyprland.focusedMonitor is an object whose identity changes without a
+    // notifyable property change, so plain var bindings over it can go stale
+    // (a popup would keep rendering on the monitor it first opened on). Track
+    // the name instead: focusedMonitorName is a string that re-evaluates when
+    // the focus event arrives, and anything binding to it stays reactive.
+    readonly property var focusedMonitorObj: Hyprland.focusedMonitor
+    readonly property string focusedMonitorName: {
+        const m = Hyprland.focusedMonitor
+        if (m) return m.name
+        // fall back to activeToplevel's monitor when none is focused
+        return activeToplevel?.screen?.name ?? ""
+    }
     readonly property int activeWsId: focusedWorkspace?.id ?? 1
 
     function dispatch(request: string): void {
