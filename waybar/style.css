@@ -10,8 +10,12 @@
 /* paksa semua label pake Nerd Font (biar glyph jalan) */
 label,
 button,
-#cpu, #memory, #clock, #network, #bluetooth, #pulseaudio,
-#battery, #backlight, #idle_inhibitor, #custom-controlcenter, #custom-shortcuts, #tray, tooltip label {
+#clock, #network, #bluetooth,
+#battery,
+#custom-controlcenter,
+#custom-shortcuts,
+#tray,
+tooltip label{
     font-family: "JetBrainsMono Nerd Font";
 }
 
@@ -127,17 +131,12 @@ tooltip label {
 #custom-weather.snowyIcyNight,
 #custom-weather.default,
 #custom-controlcenter,
-#backlight,
 #battery,
 #bluetooth,
 #clock,
-#cpu,
-#idle_inhibitor,
 #language,
-#memory,
 #mpris,
 #network,
-#pulseaudio,
 #taskbar,
 #window,
 #workspaces,
@@ -161,7 +160,7 @@ tooltip label {
   min-width: 0;
 }
 #tray widget {
-  margin: 0 2px;
+  margin: 0 3px;
 }
 #tray > .passive {
   -gtk-icon-effect: dim;
@@ -170,29 +169,14 @@ tooltip label {
   -gtk-icon-effect: highlight;
 }
 
-
-
 /* palette: Minimal Neutral — grayscale + aksen biru */
-#cpu,
-#memory,
 #clock,
 #network,
 #bluetooth,
-#pulseaudio,
 #battery,
-#backlight,
-#idle_inhibitor {
-    color: @main-fg;
-}
 
 /* aksen warna: network/battery biru muda; cpu ikut warna default */
-#cpu{
-    color: @main-fg;
-}
 #network{
-    color: @main-fg;
-}
-#memory{
     color: @main-fg;
 }
 #battery{
@@ -258,35 +242,17 @@ tooltip label {
 #custom-shortcuts,
 #network,
 #bluetooth,
-#pulseaudio,
-#cpu,
-#memory,
 #battery,
-#backlight {
-    margin-left: 0px;
-    margin-right: 0px;
-}
 #custom-shortcuts {
     padding-left: 12px;
     padding-right: 8px;
 }
-#bluetooth { padding-left: 4px; padding-right: 4px; }
-#network { padding-left: 4px; padding-right: 8px; }
-#pulseaudio { padding-left: 4px; padding-right: 12px; }
-#cpu { padding-left: 12px; padding-right: 8px; }
-#memory { padding-left: 4px; padding-right: 8px; }
 #battery { padding-left: 4px; padding-right: 8px; }
-#backlight { padding-left: 4px; padding-right: 12px; }
 
 /* satu pill: hilangkan border pemisah antar module */
 #custom-shortcuts,
 #network,
 #bluetooth,
-#pulseaudio {
-    border: none;
-    box-shadow: none;
-    text-shadow: none;
-}
 
 /* l_end/r_end: benar-benar invisible, cuma penanda grup */
 #custom-l_end,
@@ -298,40 +264,16 @@ tooltip label {
     padding: 0px;
 }
 
-/* ===== FINAL SPACING OVERRIDE ===== */
+/* ===== spacing override ===== */
 /* clock + todoist satu grup: rapatkan tanpa mengubah jarak pill lain */
 #clock { padding-right: 0px; }
 #custom-controlcenter { padding-left: 4px; padding-right: 12px; }
 #custom-shortcuts { padding-left: 10px; padding-right: 6px; margin: 6px 0 6px 0; }
 #bluetooth { padding-left: 6px; padding-right: 4px; margin: 6px 0 6px 0; }
 #network { padding-left: 4px; padding-right: 6px; margin: 6px 0 6px 0; }
-#pulseaudio { padding-left: 2px; padding-right: 12px; margin: 6px 0 6px 0; }
-#cpu { padding-left: 4px; padding-right: 6px; margin: 6px 0 6px 0; }
-#memory { padding-left: 6px; padding-right: 6px; margin: 6px 0 6px 0; }
 #battery { padding-left: 6px; padding-right: 6px; margin: 6px 0 6px 0; }
-#backlight { padding-left: 6px; padding-right: 6px; margin: 6px 0 6px 0; }
 
-/* ===== notification + tray ===== */
-/* notif: ujung kanan pill battery */
-#custom-notification {
-    font-family: "JetBrainsMono Nerd Font";
-    color: @main-fg;
-    padding-left: 6px;
-    padding-right: 12px;
-    margin: 6px 0 6px 0;
-}
-
-/* tray: pill sendiri di paling kiri */
-#tray {
-    padding-left: 10px;
-    padding-right: 10px;
-    margin: 6px 0 6px 0;
-    min-width: 0;
-}
-
-#tray widget {
-    margin: 0 3px;
-}
+/* ===== tray ===== */
 
 #tray > .passive {
     -gtk-icon-effect: dim;

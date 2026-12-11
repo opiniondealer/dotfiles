@@ -5,11 +5,6 @@
     "height": 42,
     "exclusive": true,
     "passthrough": false,
-    "gtk-layer-shell": true,
-    "fixed-center": true,
-    "margin-top": 8,
-    "margin-left": 8,
-    "margin-right": 8,
 
     "modules-left": [
         "custom/l_end", "clock", "custom/todoist", "custom/r_end"
@@ -54,15 +49,6 @@
     },
 
     // ---- Updates (Debian) ----
-    "custom/updates": {
-        "exec": "$HOME/.config/hyprdots/scripts/systemupdate.sh",
-        "return-type": "json",
-        "format": "󰆦 {}",
-        "on-click": "$HOME/.config/hyprdots/scripts/systemupdate.sh up",
-        "interval": 3600,
-        "tooltip": true
-    },
-
     // ---- Shortcut cheatsheet ----
     "custom/gpbalance": {
         "exec": "$HOME/.config/hyprdots/scripts/gp-balance.sh",
@@ -80,12 +66,6 @@
     },
 
     // ---- Notification bell (opens Control Center at the notification list) ----
-    "custom/notification": {
-        "format": "󰂚",
-        "tooltip": "Notifications",
-        "on-click": "/usr/bin/quickshell ipc -p $HOME/.config/quickshell-controlcenter call controlcenter toggleNotifications"
-    },
-
     // ---- Todoist tasks (rotating) ----
     "custom/todoist": {
         "exec": "$HOME/.config/hyprdots/scripts/todoist-tasks.py",
@@ -130,44 +110,8 @@
     },
 
     // ---- Audio ----
-    "pulseaudio": {
-        "format": "{icon} {volume}%",
-        "format-muted": "󰝟",
-        "on-click": "bash -lc __HOME__/.config/hyprdots/scripts/audio-panel.py",
-        "on-click-middle": "pactl set-sink-mute @DEFAULT_SINK@ toggle",
-        "on-scroll-up": "pactl set-sink-volume @DEFAULT_SINK@ +5%",
-        "on-scroll-down": "pactl set-sink-volume @DEFAULT_SINK@ -5%",
-        "tooltip-format": "{icon} {desc} — {volume}%\nclick: audio panel · scroll: volume",
-        "scroll-step": 5,
-        "format-icons": {
-            "headphone": "󰋋",
-            "hands-free": "󰋎",
-            "headset": "󰋎",
-            "phone": "󰏲",
-            "portable": "󰏲",
-            "car": "󰄋",
-            "default": ["󰕿", "󰖀", "󰕾"]
-        }
-    },
-
     // ---- CPU ----
-    "cpu": {
-        "interval": 10,
-        "format": "󰻠 {usage}%",
-        "tooltip": true
-    },
-
     // ---- Memory ----
-    "memory": {
-        "interval": 30,
-        "format": "󰘚 {used:0.1f}G",
-        "format-m": "󰘚 {used:0.1f}G",
-        "format-h": "󰘚 {used:0.1f}G",
-        "format-c": "󰘚 {used:0.1f}G",
-        "tooltip": true,
-        "tooltip-format": "󰾆 {percentage}%\n󰍛 {used:0.1f}GB / {total:0.1f}GB"
-    },
-
     // ---- Battery ----
     "battery": {
         "states": {
@@ -182,28 +126,8 @@
     },
 
     // ---- Backlight ----
-    "backlight": {
-        "format": "{icon} {percent}%",
-        "format-icons": ["󰃝", "󰃞", "󰖨"],
-        "on-click": "bash -lc __HOME__/.config/hyprdots/scripts/brightness-panel.py",
-        "on-scroll-up": "brightnessctl -d intel_backlight set 5%+",
-        "on-scroll-down": "brightnessctl -d intel_backlight set 5%-",
-        "tooltip": true,
-        "tooltip-format": "Brightness {percent}%\nclick: panel · scroll: ±5%",
-        "min-length": 6
-    },
-
     // ---- Idle inhibitor ----
-    "idle_inhibitor": {
-        "format": "{icon}",
-        "format-icons": {
-            "activated": "󰥔",
-            "deactivated": "󰒲"
-        }
-    },
-
     // ---- Padding modules (trik bikin pill terpisah) ----
     "custom/l_end": { "format": " ", "interval": "once", "tooltip": false },
-    "custom/r_end": { "format": " ", "interval": "once", "tooltip": false },
-    "custom/padd":  { "format": " ", "interval": "once", "tooltip": false }
+    "custom/r_end": { "format": " ", "interval": "once", "tooltip": false }
 }
