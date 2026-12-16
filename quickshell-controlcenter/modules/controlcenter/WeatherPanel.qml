@@ -146,7 +146,7 @@ PanelWindow {
 
             ColumnLayout {
                 id: content
-                width: parent.width - 36
+                width: parent.width - 20
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: 18

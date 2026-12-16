@@ -22,6 +22,7 @@ import urllib.request
 CACHE = "/tmp/waybar-weather.json"
 TTL = 900  # 15 min
 URL = "https://wttr.in/?format=j1"
+GEO_URL = "http://ip-api.com/json/?fields=city"
 
 # WMO weatherCode -> MDI icon (render-tested on this font)
 ICONS = [
@@ -63,11 +64,19 @@ def v4_first_get(url, timeout=15):
         socket.getaddrinfo = orig
 
 
+def city_name(wttr_city):
+    """City from public-IP lookup; wttr areaName is a suburb."""
+    try:
+        return v4_first_get(GEO_URL, timeout=6).get("city") or wttr_city
+    except Exception:
+        return wttr_city
+
+
 def fetch():
     d = v4_first_get(URL)
     c = d["current_condition"][0]
     area = d["nearest_area"][0]
-    city = area["areaName"][0]["value"]
+    city = city_name(area["areaName"][0]["value"])
     days = d.get("weather", [])[:3]
     forecast = [
         {

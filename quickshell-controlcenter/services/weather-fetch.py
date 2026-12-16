@@ -49,12 +49,24 @@ def write_cache(data):
         pass
 
 
+GEO_URL = "http://ip-api.com/json/?fields=city"
+
+
+def city_name(wttr_city):
+    """City name from public-IP geo lookup (wttr's areaName is a suburb).
+    Falls back to wttr's own area name."""
+    try:
+        return v4_first_get(GEO_URL, timeout=6).get("city") or wttr_city
+    except Exception:
+        return wttr_city
+
+
 def fetch():
     d = v4_first_get(URL)
     c = d["current_condition"][0]
     area = d["nearest_area"][0]
     return {
-        "city": area["areaName"][0]["value"],
+        "city": city_name(area["areaName"][0]["value"]),
         "country": area["country"][0]["value"],
         "temp": c["temp_C"],
         "feels": c["FeelsLikeC"],
