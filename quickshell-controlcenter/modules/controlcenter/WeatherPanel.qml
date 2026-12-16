@@ -155,7 +155,7 @@ PanelWindow {
                 // ---- Top: big icon + temp | right: city, feels/wind/humid ----
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 16
+                    spacing: 24
 
                     // Big icon + temp
                     RowLayout {
@@ -186,7 +186,7 @@ PanelWindow {
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
+                    // No fillWidth spacer: keep the two groups close.
 
                     // Location + metrics
                     ColumnLayout {
