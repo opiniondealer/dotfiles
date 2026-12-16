@@ -129,5 +129,17 @@ ShellRoot {
         }
     }
 
+    VolumePanel {
+        id: vol
+
+        IpcHandler {
+            target: "volume"
+
+            function toggle(): void { vol.toggle() }
+            function open(): void { vol.shouldShow = true }
+            function close(): void { vol.shouldShow = false }
+        }
+    }
+
     Component.onCompleted: QsServices.Logger.info("Shell", "Control Center shell loaded")
 }

@@ -110,6 +110,58 @@ Singleton {
         setSourceMuteProc.running = true
     }
 
+    // ---- Device enumeration (sinks = output, sources = input) ----
+    // [{id, name, active}]
+    property var sinks: []
+    property var sources: []
+
+    function listDevices(): void {
+        statusProc.running = true
+    }
+
+    function setDefaultSink(id: string): void {
+        defaultProc.command = ["wpctl", "set-default", id]
+        defaultProc.running = true
+    }
+
+    function setDefaultSource(id: string): void {
+        defaultProc.command = ["wpctl", "set-default", id]
+        defaultProc.running = true
+    }
+
+    Process {
+        id: statusProc
+        command: ["wpctl", "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const out = { sinks: [], sources: [] }
+                let section = ""
+                for (const raw of text.split("\n")) {
+                    let line = raw.trim()
+                    if (line.endsWith("Sinks:")) { section = "sink"; continue }
+                    if (line.endsWith("Sources:")) { section = "source"; continue }
+                    if (!section) continue
+                    if (line.startsWith("├─") || line.startsWith("└─") || line === "│") { section = ""; continue }
+                    line = line.replace("│", "").trim()
+                    const m = line.match(/^\*?\s*(\d+)\.\s+(.+?)\s+\[vol:/)
+                    if (!m) continue
+                    const entry = {
+                        id: m[1],
+                        name: m[2].trim(),
+                        active: line.startsWith("*"),
+                    }
+                    ;(section === "sink" ? out.sinks : out.sources).push(entry)
+                }
+                root.sinks = out.sinks
+                root.sources = out.sources
+            }
+        }
+    }
+
+    Process { id: defaultProc
+        onExited: { getSink.running = true; getSource.running = true; listDevices() }
+    }
+
     Process { id: setVolProc }
     Process { id: setMuteProc }
     Process { id: setSourceVolProc }

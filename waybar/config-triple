@@ -16,7 +16,7 @@
     ],
     "modules-right": [
         "custom/l_end", "tray", "custom/r_end",
-        "custom/l_end", "custom/gpbalance", "custom/shortcuts", "bluetooth", "network", "battery", "custom/controlcenter", "custom/r_end"
+        "custom/l_end", "custom/gpbalance", "custom/shortcuts", "custom/volume", "bluetooth", "network", "battery", "custom/controlcenter", "custom/r_end"
     ],
 
     // ---- Control Center (quickshell) ----
@@ -104,6 +104,17 @@
         "format-disconnected": "󰖪",
         "tooltip-format": "Network: {essid}\nSignal: {signaldBm}dBm ({signalStrength}%)\nInterface: {ifname}\nIP: {ipaddr}/{cidr}",
         "interval": 2
+    },
+
+    // ---- Volume (icon, hover panel via quickshell) ----
+    "custom/volume": {
+        "exec": "$HOME/.config/hyprdots/scripts/volume-icon.py",
+        "return-type": "json",
+        "format": "{}",
+        "tooltip": false,
+        "on-click": "/usr/bin/quickshell ipc -p $HOME/.config/quickshell-controlcenter call volume toggle",
+        "on-scroll-up": "pactl set-sink-volume @DEFAULT_SINK@ +2%",
+        "on-scroll-down": "pactl set-sink-volume @DEFAULT_SINK@ -2%"
     },
 
     // ---- Bluetooth ----
