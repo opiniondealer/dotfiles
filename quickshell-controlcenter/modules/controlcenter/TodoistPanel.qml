@@ -24,8 +24,7 @@ PanelWindow {
     readonly property color cPrimary: pywal.primary
     readonly property color cOnSurface: pywal.foreground
     readonly property color cOnSurfaceVariant: pywal.onSurfaceMuted
-    readonly property color cWarning: pywal.warning
-    readonly property color cDestructive: pywal.destructive
+    readonly property color cDestructive: pywal.scDestructive  // #ff6467
 
     readonly property string mono: "JetBrainsMono Nerd Font"
     readonly property string mdi: "Material Design Icons"
@@ -187,7 +186,7 @@ PanelWindow {
                         font.pixelSize: 20
                         color: root.fetchError !== "" ? root.cDestructive
                             : root.taskCount === 0 ? root.cOnSurfaceVariant
-                            : root.hasOverdue ? root.cWarning
+                            : root.hasOverdue ? root.cDestructive
                             : root.cPrimary
                     }
 
@@ -212,7 +211,7 @@ PanelWindow {
                             font.family: root.mono
                             font.pixelSize: 10
                             font.letterSpacing: 0.8
-                            color: root.hasOverdue ? root.cWarning : root.cOnSurfaceVariant
+                            color: root.hasOverdue ? root.cDestructive : root.cOnSurfaceVariant
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -369,7 +368,7 @@ PanelWindow {
                                     color: {
                                         const p = taskItem.modelData.priority || 1
                                         if (p >= 4) return root.cDestructive
-                                        if (p === 3) return root.cWarning
+                                        if (p === 3) return root.cDestructive
                                         if (p === 2) return root.cPrimary
                                         return root.cOnSurfaceVariant
                                     }
@@ -393,7 +392,7 @@ PanelWindow {
                                         text: root.fmtDue(taskItem.modelData)
                                         font.family: root.mono
                                         font.pixelSize: 10
-                                        color: taskItem.modelData.overdue ? root.cWarning : root.cOnSurfaceVariant
+                                        color: taskItem.modelData.overdue ? root.cDestructive : root.cOnSurfaceVariant
                                     }
                                 }
 
