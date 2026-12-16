@@ -135,16 +135,18 @@ PanelWindow {
                             Layout.fillWidth: true
                             text: sliderRow.title
                             font.family: root.mono
-                            font.pixelSize: 13
+                            font.pixelSize: 14
                             font.weight: Font.Bold
+                            font.letterSpacing: 0.5
                             color: root.cOnSurface
                         }
 
                         Text {
                             text: sliderRow.valueText
                             font.family: root.mono
-                            font.pixelSize: 12
-                            color: root.cOnSurfaceVariant
+                            font.pixelSize: 13
+                            font.weight: Font.Bold
+                            color: root.cOnSurface
                         }
 
                         // Mute toggle
@@ -164,22 +166,36 @@ PanelWindow {
                     }
 
                     Rectangle {
+                        id: track
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 10
+                        Layout.preferredHeight: 14
                         color: root.cSurfaceContainerHigh
+                        border.width: 1
+                        border.color: root.cSurfaceContainer
 
+                        // filled portion
                         Rectangle {
-                            width: parent.width * Math.min(1.0, sliderRow.val)
+                            width: Math.max(0, parent.width * Math.min(1.0, sliderRow.val))
                             height: parent.height
                             color: sliderRow.isMuted ? root.cDestructive : root.cPrimary
                         }
 
+                        // hover reveals the target position
+                        Rectangle {
+                            visible: trackArea.containsMouse && !trackArea.pressed
+                            x: Math.max(0, Math.min(parent.width - 6, trackArea.mouseX - 3))
+                            width: 6
+                            height: parent.height
+                            color: Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.25)
+                        }
+
                         MouseArea {
+                            id: trackArea
                             anchors.fill: parent
                             anchors.margins: -8
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: (mouse) => sliderRow.onSeek(mouse.x / parent.width)
-                            // drag support
                             onMouseXChanged: if (pressed) sliderRow.onSeek(mouseX / parent.width)
                         }
                     }
@@ -216,32 +232,56 @@ PanelWindow {
                         Rectangle {
                             required property var modelData
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 40
-                            color: devArea.containsMouse
-                                ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.06)
-                                : "transparent"
+                            Layout.preferredHeight: 42
+                            color: modelData.active
+                                ? Qt.rgba(root.cPrimary.r, root.cPrimary.g, root.cPrimary.b, 0.08)
+                                : devArea.containsMouse
+                                    ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.06)
+                                    : "transparent"
+
+                            // accent bar for the active device
+                            Rectangle {
+                                visible: modelData.active
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                width: 3
+                                color: root.cPrimary
+                            }
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 8
+                                anchors.leftMargin: modelData.active ? 12 : 10
+                                anchors.rightMargin: 10
                                 spacing: 10
 
                                 Text {
-                                    text: modelData.active ? "󰄬" : "󰤯"
+                                    text: modelData.active ? "󰄬" : ""
                                     font.family: root.mdi
                                     font.pixelSize: 13
-                                    color: modelData.active ? root.cPrimary : root.cOnSurfaceVariant
+                                    color: root.cPrimary
+                                    visible: modelData.active
                                 }
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.name
+                                    text: modelData.name.replace(/\bHigh Definition Audio Controller\b\s*/g, "").trim()
+                                        || modelData.name
                                     font.family: root.mono
                                     font.pixelSize: 11
                                     font.weight: modelData.active ? Font.Bold : Font.Normal
                                     color: modelData.active ? root.cPrimary : root.cOnSurface
                                     elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    visible: modelData.active
+                                    text: "ACTIVE"
+                                    font.family: root.mono
+                                    font.pixelSize: 8
+                                    font.letterSpacing: 1
+                                    color: root.cPrimary
+                                    opacity: 0.9
                                 }
                             }
 
@@ -294,32 +334,55 @@ PanelWindow {
                         Rectangle {
                             required property var modelData
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 40
-                            color: srcArea.containsMouse
-                                ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.06)
-                                : "transparent"
+                            Layout.preferredHeight: 42
+                            color: modelData.active
+                                ? Qt.rgba(root.cPrimary.r, root.cPrimary.g, root.cPrimary.b, 0.08)
+                                : srcArea.containsMouse
+                                    ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.06)
+                                    : "transparent"
+
+                            Rectangle {
+                                visible: modelData.active
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                width: 3
+                                color: root.cPrimary
+                            }
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 8
+                                anchors.leftMargin: modelData.active ? 12 : 10
+                                anchors.rightMargin: 10
                                 spacing: 10
 
                                 Text {
-                                    text: modelData.active ? "󰄬" : "󰤯"
+                                    text: modelData.active ? "󰄬" : ""
                                     font.family: root.mdi
                                     font.pixelSize: 13
-                                    color: modelData.active ? root.cPrimary : root.cOnSurfaceVariant
+                                    color: root.cPrimary
+                                    visible: modelData.active
                                 }
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.name
+                                    text: modelData.name.replace(/\bHigh Definition Audio Controller\b\s*/g, "").trim()
+                                        || modelData.name
                                     font.family: root.mono
                                     font.pixelSize: 11
                                     font.weight: modelData.active ? Font.Bold : Font.Normal
                                     color: modelData.active ? root.cPrimary : root.cOnSurface
                                     elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    visible: modelData.active
+                                    text: "ACTIVE"
+                                    font.family: root.mono
+                                    font.pixelSize: 8
+                                    font.letterSpacing: 1
+                                    color: root.cPrimary
+                                    opacity: 0.9
                                 }
                             }
 
