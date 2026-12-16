@@ -47,12 +47,12 @@ PanelWindow {
     screen: Quickshell.screens.find(s => s.name === targetScreenName)
         ?? Quickshell.screens[0]
 
-    anchors { top: true; right: true }
-    // Panel di sebelah KANAN icon todoist (pill tengah bar): left edge
-    // mulai 8px setelah center layar.
+    anchors { top: true; left: true; right: true }
+    // Panel di TENGAH (di bawah pill clock/todoist).
     margins {
-        right: (screen.width / 2) - implicitWidth - 8
-        top: 12
+        left: (screen.width - implicitWidth) / 2
+        right: (screen.width - implicitWidth) / 2
+        top: 54
     }
 
     implicitWidth: 344
@@ -60,6 +60,8 @@ PanelWindow {
     color: "transparent"
     visible: shouldShow || panel.opacity > 0
 
+    // Jangan ambil exclusive zone: window gak boleh kegeser pas panel muncul.
+    WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: shouldShow ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     onShouldShowChanged: if (shouldShow) fetchTasks()
@@ -159,7 +161,7 @@ PanelWindow {
             color: root.cSurface
             opacity: root.shouldShow ? 1.0 : 0.0
             scale: root.shouldShow ? 1.0 : 0.92
-            transformOrigin: Item.TopRight
+            transformOrigin: Item.Top
 
             Behavior on opacity { NumberAnimation { duration: 180; easing.bezierCurve: Material3Anim.standard } }
             Behavior on scale { NumberAnimation { duration: 260; easing.bezierCurve: Material3Anim.springBounce } }

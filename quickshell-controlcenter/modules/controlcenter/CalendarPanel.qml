@@ -127,12 +127,12 @@ PanelWindow {
     screen: Quickshell.screens.find(s => s.name === targetScreenName)
         ?? Quickshell.screens[0]
 
-    anchors { top: true; left: true }
-    // Panel di sebelah KIRI datetime (clock di tengah bar): right edge
-    // berhenti 8px sebelum center layar.
+    anchors { top: true; left: true; right: true }
+    // Panel di TENGAH (di bawah pill clock/todoist).
     margins {
-        left: (screen.width / 2) - implicitWidth - 8
-        top: 12
+        left: (screen.width - implicitWidth) / 2
+        right: (screen.width - implicitWidth) / 2
+        top: 54
     }
 
     implicitWidth: 360
@@ -142,6 +142,8 @@ PanelWindow {
     color: "transparent"
     visible: shouldShow || panel.opacity > 0
 
+    // Jangan ambil exclusive zone: window gak boleh kegeser pas panel muncul.
+    WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: shouldShow ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     FocusScope {
@@ -187,7 +189,7 @@ PanelWindow {
             color: root.cSurface
             opacity: root.shouldShow ? 1.0 : 0.0
             scale: root.shouldShow ? 1.0 : 0.92
-            transformOrigin: Item.TopLeft
+            transformOrigin: Item.Top
 
             Behavior on opacity { NumberAnimation { duration: 180; easing.bezierCurve: Material3Anim.standard } }
             Behavior on scale { NumberAnimation { duration: 260; easing.bezierCurve: Material3Anim.springBounce } }
