@@ -34,19 +34,19 @@ PanelWindow {
     readonly property string bigIcon: wxData ? iconFor(wxData.code) : "󰖐"
     readonly property string location: wxData ? wxData.city + ", " + wxData.country : ""
 
-    // WMO weatherCode -> MDI icon (same mapping as weather.py bar module)
+    // WMO weatherCode -> MDI icon (render-tested set)
     function iconFor(code) {
-        if (code < 0) return "󰖐"
-        if (code >= 900) return "󰝀"
-        if (code >= 803) return "󰖐"
-        if (code >= 801) return "󰖕"
-        if (code >= 800) return "󰖙"
-        if (code >= 700) return "󰖑"
-        if (code >= 600) return "󰖘"
-        if (code >= 500) return "󰖜"
-        if (code >= 300) return "󰖗"
-        if (code >= 200) return "󰙾"
-        return "󰖐"
+        if (code < 0) return "\uDB81\uDD90"      // cloudy fallback
+        if (code >= 900) return "\uDB81\uDD90"
+        if (code >= 803) return "\uDB81\uDD90"      // 󰖐 cloudy
+        if (code >= 801) return "\uDB81\uDD95"      // 󰖕 partly
+        if (code >= 800) return "\uDB81\uDDA8"      // 󰖨 sun
+        if (code >= 700) return "\uDB81\uDD91"      // 󰖑 fog
+        if (code >= 600) return "\uDB81\uDD98"      // 󰖘 snow
+        if (code >= 500) return "\uDB81\uDD97"      // 󰖗 rain
+        if (code >= 300) return "\uDB81\uDD92"      // 󰖂 drizzle
+        if (code >= 200) return "\uDB81\uDE7E"      // 󰙾 thunder
+        return "\uDB81\uDD90"
     }
 
     function dayName(iso) {
@@ -196,13 +196,6 @@ PanelWindow {
                             spacing: 6
 
                             Text {
-                                text: "󰧟"
-                                font.family: root.mdi
-                                font.pixelSize: 13
-                                color: root.cOnSurfaceVariant
-                            }
-
-                            Text {
                                 text: root.fetchError !== "" ? root.fetchError : root.location
                                 font.family: root.mono
                                 font.pixelSize: 12
@@ -251,35 +244,41 @@ PanelWindow {
                     Repeater {
                         model: root.wxData ? root.wxData.forecast : []
 
-                        RowLayout {
+                        // Equal-width cell, content centered: distributes the
+                        // three days evenly across the panel width.
+                        Item {
                             required property var modelData
                             Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignHCenter
-                            spacing: 10
+                            Layout.preferredHeight: 46
 
-                            Text {
-                                text: root.iconFor(modelData.code)
-                                font.family: root.mdi
-                                font.pixelSize: 22
-                                color: root.cOnSurface
-                            }
-
-                            ColumnLayout {
-                                spacing: 1
+                            RowLayout {
+                                anchors.centerIn: parent
+                                spacing: 10
 
                                 Text {
-                                    text: root.dayName(modelData.date)
-                                    font.family: root.mono
-                                    font.pixelSize: 9
-                                    font.letterSpacing: 1
-                                    color: root.cOnSurfaceVariant
+                                    text: root.iconFor(modelData.code)
+                                    font.family: root.mdi
+                                    font.pixelSize: 22
+                                    color: root.cOnSurface
                                 }
 
-                                Text {
-                                    text: modelData.max + "° " + modelData.min + "°"
-                                    font.family: root.mono
-                                    font.pixelSize: 13
-                                    color: root.cOnSurface
+                                ColumnLayout {
+                                    spacing: 1
+
+                                    Text {
+                                        text: root.dayName(modelData.date)
+                                        font.family: root.mono
+                                        font.pixelSize: 9
+                                        font.letterSpacing: 1
+                                        color: root.cOnSurfaceVariant
+                                    }
+
+                                    Text {
+                                        text: modelData.max + "° " + modelData.min + "°"
+                                        font.family: root.mono
+                                        font.pixelSize: 13
+                                        color: root.cOnSurface
+                                    }
                                 }
                             }
                         }

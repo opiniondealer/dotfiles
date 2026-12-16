@@ -23,17 +23,17 @@ CACHE = "/tmp/waybar-weather.json"
 TTL = 900  # 15 min
 URL = "https://wttr.in/?format=j1"
 
-# WMO weatherCode -> MDI icon
+# WMO weatherCode -> MDI icon (render-tested on this font)
 ICONS = [
-    (200, "󰙾"),  # thunderstorm
-    (300, "󰖗"),  # drizzle
-    (500, "󰖜"),  # rain
-    (600, "󰖘"),  # snow
-    (700, "󰖑"),  # fog/mist
-    (800, "󰖙"),  # clear
-    (801, "󰖕"),  # partly cloudy
-    (803, "󰖐"),  # cloudy
-    (900, "󰝀"),  # fallback
+    (200, "\U000f067e"),  # 󰙾 thunderstorm
+    (300, "\U000f0592"),  # 󰖂 drizzle (drops)
+    (500, "\U000f0597"),  # 󰖗 rain (cloud + drops)
+    (600, "\U000f0598"),  # 󰖘 snow
+    (700, "\U000f0591"),  # 󰖑 fog/mist
+    (800, "\U000f05a8"),  # 󰖨 clear (sun)
+    (801, "\U000f0595"),  # 󰖕 partly cloudy
+    (803, "\U000f0590"),  # 󰖐 cloudy
+    (900, "\U000f0590"),  # fallback
 ]
 
 
