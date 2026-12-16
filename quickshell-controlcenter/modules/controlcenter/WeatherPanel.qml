@@ -67,7 +67,7 @@ PanelWindow {
         top: 54
     }
 
-    implicitWidth: 360
+    implicitWidth: 400
     implicitHeight: content.implicitHeight + 32
     color: "transparent"
     visible: shouldShow || panel.opacity > 0
