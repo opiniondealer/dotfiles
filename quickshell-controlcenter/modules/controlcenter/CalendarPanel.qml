@@ -128,7 +128,12 @@ PanelWindow {
         ?? Quickshell.screens[0]
 
     anchors { top: true; left: true }
-    margins { left: 12; top: 12 }
+    // Panel di sebelah KIRI datetime (clock di tengah bar): right edge
+    // berhenti 8px sebelum center layar.
+    margins {
+        left: (screen.width / 2) - implicitWidth - 8
+        top: 12
+    }
 
     implicitWidth: 360
     // top 18 + bottom 18 + a little slack so the rounded corners

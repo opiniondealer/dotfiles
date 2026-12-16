@@ -48,7 +48,12 @@ PanelWindow {
         ?? Quickshell.screens[0]
 
     anchors { top: true; right: true }
-    margins { right: 12; top: 12 }
+    // Panel di sebelah KANAN icon todoist (pill tengah bar): left edge
+    // mulai 8px setelah center layar.
+    margins {
+        right: (screen.width / 2) - implicitWidth - 8
+        top: 12
+    }
 
     implicitWidth: 344
     implicitHeight: content.implicitHeight + 32
