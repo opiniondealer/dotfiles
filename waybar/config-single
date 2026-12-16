@@ -12,7 +12,7 @@
         "custom/l_end", "hyprland/workspaces", "custom/r_end"
     ],
     "modules-center": [
-        "custom/l_end", "clock", "custom/todoist", "custom/r_end"
+        "custom/l_end", "custom/weather", "clock", "custom/todoist", "custom/r_end"
     ],
     "modules-right": [
         "custom/l_end", "tray", "custom/r_end",
@@ -49,6 +49,15 @@
         "on-click": "/usr/bin/quickshell ipc -p __HOME__/.config/quickshell-controlcenter call calendar toggle",
         "on-click-right": "/usr/bin/quickshell ipc -p __HOME__/.config/quickshell-controlcenter call calendar toggle"
     },
+    // ---- Weather (wttr.in, icon+temp, hover panel) ----
+    "custom/weather": {
+        "exec": "$HOME/.config/hyprdots/scripts/weather.py",
+        "return-type": "json",
+        "format": "{}",
+        "tooltip": true,
+        "on-click": "/usr/bin/quickshell ipc -p $HOME/.config/quickshell-controlcenter call weather toggle"
+    },
+
 
     // ---- Updates (Debian) ----
     // ---- Shortcut cheatsheet ----

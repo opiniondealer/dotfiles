@@ -117,5 +117,17 @@ ShellRoot {
         }
     }
 
+    WeatherPanel {
+        id: wx
+
+        IpcHandler {
+            target: "weather"
+
+            function toggle(): void { wx.toggle() }
+            function open(): void { wx.shouldShow = true }
+            function close(): void { wx.shouldShow = false }
+        }
+    }
+
     Component.onCompleted: QsServices.Logger.info("Shell", "Control Center shell loaded")
 }
