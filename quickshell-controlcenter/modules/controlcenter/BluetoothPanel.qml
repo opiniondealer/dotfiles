@@ -330,6 +330,30 @@ PanelWindow {
                                         }
                                     }
                                 }
+
+                                // Forget: removes the pairing profile
+                                // (bluetoothd forget). Hidden for devices
+                                // that were never paired.
+                                Text {
+                                    visible: deviceItem.modelData.bonded
+                                    Layout.preferredWidth: 16
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: "󰆴"
+                                    font.family: "Material Design Icons"
+                                    font.pixelSize: 12
+                                    color: forgetArea.containsMouse ? root.cOnSurface : root.cOnSurfaceVariant
+                                    opacity: forgetArea.containsMouse ? 1.0 : 0.7
+
+                                    MouseArea {
+                                        id: forgetArea
+                                        anchors.fill: parent
+                                        anchors.margins: -6
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        z: 10
+                                        onClicked: deviceItem.modelData.forget()
+                                    }
+                                }
                             }
 
                             MouseArea {
@@ -337,6 +361,13 @@ PanelWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 z: -1
+                                // Click anywhere on the row toggles connect:
+                                // same behavior as the action button.
+                                onClicked: {
+                                    const d = deviceItem.modelData
+                                    if (d.connected) d.disconnect()
+                                    else d.connect()
+                                }
                             }
                         }
                     }

@@ -3,14 +3,16 @@
     "layer": "top",
     "position": "top",
     "height": 42,
+    "margin-left": 4,
+    "margin-right": 4,
     "exclusive": true,
     "passthrough": false,
 
     "modules-left": [
-        "custom/l_end", "clock", "custom/todoist", "custom/r_end"
+        "custom/l_end", "hyprland/workspaces", "custom/r_end"
     ],
     "modules-center": [
-        "custom/l_end", "hyprland/workspaces", "custom/r_end"
+        "custom/l_end", "clock", "custom/todoist", "custom/r_end"
     ],
     "modules-right": [
         "custom/l_end", "tray", "custom/r_end",
@@ -42,7 +44,7 @@
 
     // ---- Clock ----
     "clock": {
-        "format": "{:%H.%M | %b %d, %Y}",
+        "format": "{:%a %H:%M | %b %d, %Y}",
         "tooltip": false,
         "on-click": "/usr/bin/quickshell ipc -p __HOME__/.config/quickshell-controlcenter call calendar toggle",
         "on-click-right": "/usr/bin/quickshell ipc -p __HOME__/.config/quickshell-controlcenter call calendar toggle"
@@ -68,11 +70,11 @@
     // ---- Notification bell (opens Control Center at the notification list) ----
     // ---- Todoist tasks (rotating) ----
     "custom/todoist": {
-        "exec": "$HOME/.config/hyprdots/scripts/todoist-tasks.py",
+        "exec": "$HOME/.config/hyprdots/scripts/todoist-icon.py",
         "return-type": "json",
-        "format": "| {}",
+        "format": "{}",
         "tooltip": true,
-        "on-click": "bash -lc 'APP=$HOME/apps/todoist.AppImage; if [ -x $APP ]; then $APP >/dev/null 2>&1 & elif command -v todoist >/dev/null 2>&1; then todoist >/dev/null 2>&1 & else notify-send Todoist No-Todoist-app-found; fi'"
+        "on-click": "/usr/bin/quickshell ipc -p $HOME/.config/quickshell-controlcenter call todoist toggle"
     },
 
     // ---- Tray ----

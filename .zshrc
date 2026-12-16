@@ -103,3 +103,10 @@ export ANDROID_HOME="$HOME/android-sdk"
 export ANDROID_SDK_ROOT="$HOME/android-sdk"
 export PATH="$PATH:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin"
 
+
+# askllm config
+export ASKLLM_API_KEY="sk-8cd425624d2b63b0-575xeh-5e445628"
+export ASKLLM_API_ENDPOINT="https://9.serialchiller.dev/v1"
+export ASKLLM_DEFAULTS="--model combo"
+
+alias askllm="/home/abay/apps/askllm"

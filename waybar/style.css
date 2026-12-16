@@ -49,12 +49,22 @@ tooltip label {
     border-radius: 8px;
     margin-top: 4px;
     margin-bottom: 4px;
-    margin-left: 0px;
-    padding-left: 4px;
-    padding-right: 4px;
-    margin-right: 0px;
+    margin-left: 5px;
+    padding-left: 0px;
+    padding-right: 0px;
+    margin-right: 5px;
+    min-width: 0px;
     color: @sc-primary;
     animation: ws_normal 20s ease-in-out 1;
+}
+
+/* workspaces pill: ruang dari tepi kiri biar dot pertama gak dempet */
+/* first dot breathing room from pill edge (padding/margin ignored by
+   GTK here - border trick works) */
+#workspaces,
+#hyprland-workspaces {
+    border-left: 10px solid transparent;
+    padding-right: 5px;
 }
 
 #workspaces button.persistent{
@@ -301,6 +311,9 @@ tooltip label {
 }
 #custom-todoist.empty {
     color: @sc-muted-fg;
+}
+#custom-todoist.ok {
+    color: #f1c40f; /* kuning: ada task pending */
 }
 #custom-todoist.err {
     color: @sc-destructive;

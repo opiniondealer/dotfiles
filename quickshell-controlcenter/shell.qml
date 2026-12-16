@@ -105,5 +105,17 @@ ShellRoot {
         }
     }
 
+    TodoistPanel {
+        id: todo
+
+        IpcHandler {
+            target: "todoist"
+
+            function toggle(): void { todo.toggle() }
+            function open(): void { todo.shouldShow = true }
+            function close(): void { todo.shouldShow = false }
+        }
+    }
+
     Component.onCompleted: QsServices.Logger.info("Shell", "Control Center shell loaded")
 }
