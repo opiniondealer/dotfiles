@@ -427,16 +427,24 @@ PanelWindow {
                         elide: Text.ElideRight
                     }
 
-                    Text {
-                        text: root.network.wifiEnabled ? "[on]" : "[off]"
-                        font.family: root.mono
-                        font.pixelSize: 12
-                        font.weight: Font.Bold
-                        color: root.network.wifiEnabled ? root.cPrimary : root.cOnSurfaceVariant
+                    // square toggle: accent when on, muted when off
+                    Rectangle {
+                        Layout.preferredWidth: 38
+                        Layout.preferredHeight: 20
+                        color: root.network.wifiEnabled
+                            ? root.cPrimary
+                            : Qt.rgba(root.cOnSurfaceVariant.r, root.cOnSurfaceVariant.g, root.cOnSurfaceVariant.b, 0.25)
+
+                        Rectangle {
+                            width: 14; height: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: root.network.wifiEnabled ? parent.width - width - 3 : 3
+                            color: root.network.wifiEnabled ? root.cSurface : root.cOnSurfaceVariant
+                            Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        }
 
                         MouseArea {
                             anchors.fill: parent
-                            anchors.margins: -6
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.network.toggleWifi()
                         }
