@@ -1,7 +1,6 @@
-// Calendar popup: month view anchored under the Waybar clock.
-// Layout mirrors the old GTK panel: month name big on the left, year muted on
-// the right, weekday header row, 7-column day grid starting Monday. Today is
-// accented and underlined; days from adjacent months are dimmed but real.
+// Calendar popup — TUI/terminal aesthetic (same family as VolumePanel):
+// corner-tick frame, mono month header with < > nav, weekday row, 7-col grid.
+// Today accented and underlined; adjacent-month days dimmed.
 //   quickshell ipc -p ~/.config/quickshell-controlcenter call calendar toggle
 
 import QtQuick 6.8
@@ -22,21 +21,17 @@ PanelWindow {
     readonly property color cOnSurfaceVariant: pywal.onSurfaceMuted
     readonly property color cDim: "#4a4a4a"
 
+    readonly property string mono: "JetBrainsMono Nerd Font"
+
     property bool shouldShow: false
 
-    // --- calendar state -----------------------------------------------------
-    // Today is kept in real properties, not recomputed inside bindings: QML only
-    // re-evaluates a binding when a property it reads changes, and `new Date()`
-    // is not a tracked dependency. Without this the highlight froze on the day
-    // the panel was first created.
     property int todayYear: new Date().getFullYear()
-    property int todayMonth: new Date().getMonth() // 0-based
+    property int todayMonth: new Date().getMonth()
     property int todayDay: new Date().getDate()
 
     property int viewYear: todayYear
     property int viewMonth: todayMonth
 
-    // Keep "today" current: roll over at midnight and catch timezone changes.
     Timer {
         interval: 30000
         running: root.shouldShow
@@ -55,22 +50,18 @@ PanelWindow {
     ]
     readonly property var weekdayNames: ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 
-    // Monday-first grid covering the whole month plus adjacent filler days.
     readonly property var weeks: {
         const y = viewYear, m = viewMonth
         const first = new Date(y, m, 1)
-        // JS: Sunday=0. Convert to Monday=0 index.
         const lead = (first.getDay() + 6) % 7
         const daysInMonth = new Date(y, m + 1, 0).getDate()
         const cells = []
-        // leading filler from the previous month
         for (let i = lead; i > 0; i--) {
             const d = new Date(y, m, 1 - i)
             cells.push({ day: d.getDate(), other: true })
         }
         for (let d = 1; d <= daysInMonth; d++)
             cells.push({ day: d, other: false })
-        // trailing filler to complete the last week
         let next = 1
         while (cells.length % 7 !== 0)
             cells.push({ day: next++, other: true })
@@ -81,7 +72,6 @@ PanelWindow {
         return out
     }
 
-    // True when this populated cell is the real current date.
     function cellIsToday(cell) {
         if (!cell || cell.other) return false
         return viewYear === todayYear
@@ -113,22 +103,16 @@ PanelWindow {
     function toggle(): void {
         root.shouldShow = !root.shouldShow
         if (root.shouldShow) {
-            // the service may have been running for days; resync before showing
             refreshToday()
             goToday()
         }
     }
 
-    // --- window -------------------------------------------------------------
-    // Follow the focused monitor. Reading the name through a plain property
-    // binding keeps this reactive: Hyprland.focusedMonitor changes notify the
-    // binding, which re-resolves the matching Quickshell screen.
     readonly property string targetScreenName: QsServices.Hypr.focusedMonitorName
     screen: Quickshell.screens.find(s => s.name === targetScreenName)
         ?? Quickshell.screens[0]
 
     anchors { top: true; left: true; right: true }
-    // Panel di TENGAH (di bawah pill clock/todoist).
     margins {
         left: (screen.width - implicitWidth) / 2
         right: (screen.width - implicitWidth) / 2
@@ -136,15 +120,30 @@ PanelWindow {
     }
 
     implicitWidth: 360
-    // top 18 + bottom 18 + a little slack so the rounded corners
-    // do not clip the last row
-    implicitHeight: content.implicitHeight + 44
+    implicitHeight: content.implicitHeight + 32
     color: "transparent"
     visible: shouldShow || panel.opacity > 0
 
-    // Jangan ambil exclusive zone: window gak boleh kegeser pas panel muncul.
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: shouldShow ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+    component Corner: Item {
+        property bool isTop: true
+        property bool isLeft: true
+        implicitWidth: 12
+        implicitHeight: 12
+
+        Rectangle {
+            width: 12; height: 2
+            y: parent.isTop ? 0 : parent.height - 2
+            color: root.cPrimary
+        }
+        Rectangle {
+            width: 2; height: 12
+            x: parent.isLeft ? 0 : parent.width - 2
+            color: root.cPrimary
+        }
+    }
 
     FocusScope {
         id: panelContent
@@ -154,7 +153,6 @@ PanelWindow {
         Keys.onEscapePressed: root.shouldShow = false
         Keys.onLeftPressed: root.shiftMonth(-1)
         Keys.onRightPressed: root.shiftMonth(1)
-        // Qt has no Keys.onHomePressed; Home means "jump to today" here.
         Keys.onPressed: (event) => {
             if (event.key === Qt.Key_Home) {
                 root.goToday()
@@ -202,48 +200,47 @@ PanelWindow {
 
             ColumnLayout {
                 id: content
-                width: parent.width - 36
+                width: parent.width - 32
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
-                anchors.topMargin: 18
-                spacing: 10
+                anchors.topMargin: 16
+                spacing: 8
 
-                // ---- Year, right aligned like the print layout ----
-                Text {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignRight
-                    text: root.viewYear
-                    font.family: "JetBrainsMono Nerd Font"
-                    font.pixelSize: 15
-                    font.weight: Font.Bold
-                    color: root.cOnSurfaceVariant
-                }
-
-                // ---- Nav row: prev | MONTH | next ----
+                // ---- top frame: ⌐ calendar ─── ¬ ----
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    Rectangle {
-                        Layout.preferredWidth: 30
-                        Layout.preferredHeight: 26
-                        radius: 0
-                        color: prevArea.containsMouse
-                            ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.10)
-                            : "transparent"
-                        Behavior on color { ColorAnimation { duration: 120 } }
+                    Corner { isTop: true; isLeft: true }
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: "󰅁"
-                            font.family: "Material Design Icons"
-                            font.pixelSize: 20
-                            color: prevArea.containsMouse ? root.cOnSurface : root.cOnSurfaceVariant
-                        }
+                    Text {
+                        text: "calendar"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        font.letterSpacing: 1
+                        color: root.cPrimary
+                    }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: root.cPrimary }
+
+                    Corner { isTop: true; isLeft: false }
+                }
+
+                // ---- nav row: <  MONTH YEAR  > ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+
+                    Text {
+                        text: "[<]"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        color: prevArea.containsMouse ? root.cPrimary : root.cOnSurfaceVariant
 
                         MouseArea {
                             id: prevArea
                             anchors.fill: parent
+                            anchors.margins: -6
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.shiftMonth(-1)
@@ -253,34 +250,24 @@ PanelWindow {
                     Text {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        text: root.monthNames[root.viewMonth]
-                        font.family: "JetBrainsMono Nerd Font"
-                        font.pixelSize: 17
+                        text: root.monthNames[root.viewMonth] + " " + root.viewYear
+                        font.family: root.mono
+                        font.pixelSize: 14
                         font.weight: Font.Bold
                         font.letterSpacing: 1
                         color: root.cOnSurface
                     }
 
-                    Rectangle {
-                        Layout.preferredWidth: 30
-                        Layout.preferredHeight: 26
-                        radius: 0
-                        color: nextArea.containsMouse
-                            ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.10)
-                            : "transparent"
-                        Behavior on color { ColorAnimation { duration: 120 } }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "󰅂"
-                            font.family: "Material Design Icons"
-                            font.pixelSize: 20
-                            color: nextArea.containsMouse ? root.cOnSurface : root.cOnSurfaceVariant
-                        }
+                    Text {
+                        text: "[>]"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        color: nextArea.containsMouse ? root.cPrimary : root.cOnSurfaceVariant
 
                         MouseArea {
                             id: nextArea
                             anchors.fill: parent
+                            anchors.margins: -6
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.shiftMonth(1)
@@ -288,7 +275,7 @@ PanelWindow {
                     }
                 }
 
-                // ---- Weekday header ----
+                // ---- weekday header ----
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 0
@@ -300,18 +287,29 @@ PanelWindow {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: modelData
-                            font.family: "JetBrainsMono Nerd Font"
+                            font.family: root.mono
                             font.pixelSize: 10
                             font.weight: Font.Bold
-                            color: modelData === "SU" ? root.cPrimary : root.cOnSurface
+                            color: modelData === "SU" ? root.cPrimary : root.cOnSurfaceVariant
                         }
                     }
                 }
 
-                // ---- Day grid ----
+                // ---- dashed divider ----
+                Text {
+                    Layout.fillWidth: true
+                    text: Array(60).join("-")
+                    font.family: root.mono
+                    font.pixelSize: 10
+                    color: root.cPrimary
+                    opacity: 0.6
+                    elide: Text.ElideRight
+                }
+
+                // ---- day grid ----
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: 2
 
                     Repeater {
                         model: root.weeks
@@ -325,13 +323,13 @@ PanelWindow {
 
                                 Item {
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 28
+                                    Layout.preferredHeight: 26
 
                                     Text {
                                         anchors.centerIn: parent
                                         text: modelData.day
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        font.pixelSize: 13
+                                        font.family: root.mono
+                                        font.pixelSize: 12
                                         font.weight: root.cellIsToday(modelData) ? Font.Bold : Font.Normal
                                         font.underline: root.cellIsToday(modelData)
                                         color: root.cellIsToday(modelData)
@@ -344,31 +342,40 @@ PanelWindow {
                     }
                 }
 
-                // ---- Jump to today ----
-                Rectangle {
+                // ---- today ----
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 30
-                    radius: 0
-                    color: todayArea.containsMouse
-                        ? Qt.rgba(root.cPrimary.r, root.cPrimary.g, root.cPrimary.b, 0.14)
-                        : "transparent"
-                    Behavior on color { ColorAnimation { duration: 120 } }
+                    spacing: 8
 
                     Text {
-                        anchors.centerIn: parent
-                        text: "Today"
-                        font.family: "JetBrainsMono Nerd Font"
+                        text: "[today]"
+                        font.family: root.mono
                         font.pixelSize: 11
                         color: todayArea.containsMouse ? root.cPrimary : root.cOnSurfaceVariant
+
+                        MouseArea {
+                            id: todayArea
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.goToday()
+                        }
                     }
 
-                    MouseArea {
-                        id: todayArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.goToday()
-                    }
+                    Item { Layout.fillWidth: true }
+                }
+
+                // ---- bottom frame ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Corner { isTop: false; isLeft: true }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: root.cPrimary }
+
+                    Corner { isTop: false; isLeft: false }
                 }
             }
         }

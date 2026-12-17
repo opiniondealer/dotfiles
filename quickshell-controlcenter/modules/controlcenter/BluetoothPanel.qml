@@ -1,10 +1,11 @@
-// Bluetooth popup panel: adapter power, scan, device list, settings.
-// Separate PanelWindow so it can be anchored under the bar's bluetooth icon
-// without touching the Control Center window. Toggled over IPC:
+// Bluetooth popup panel — TUI/terminal aesthetic (same family as VolumePanel):
+// corner-tick frame with inline lowercase title, text toggles, radio device
+// list with ▸ gutter, forget marker.
 //   quickshell ipc -p ~/.config/quickshell-controlcenter call bluetooth toggle
 
 import QtQuick 6.8
 import QtQuick.Layouts 6.8
+import QtQuick.Controls 6.8
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Bluetooth
@@ -27,29 +28,28 @@ PanelWindow {
     })
 
     readonly property color cSurface: pywal.surface
-    readonly property color cSurfaceContainer: pywal.surfaceContainer
-    readonly property color cSurfaceContainerHigh: pywal.surfaceContainerHigh
     readonly property color cPrimary: pywal.primary
     readonly property color cOnSurface: pywal.foreground
     readonly property color cOnSurfaceVariant: pywal.onSurfaceMuted
+    readonly property color cDestructive: pywal.scDestructive
+
+    readonly property string mono: "JetBrainsMono Nerd Font"
 
     property bool shouldShow: false
 
-    // Follow the focused monitor. Reading the name through a plain property
-    // binding keeps this reactive: Hyprland.focusedMonitor changes notify the
-    // binding, which re-resolves the matching Quickshell screen.
     readonly property string targetScreenName: QsServices.Hypr.focusedMonitorName
     screen: Quickshell.screens.find(s => s.name === targetScreenName)
         ?? Quickshell.screens[0]
 
     anchors { top: true; right: true }
-    margins { right: 12; top: 12 }
+    margins { right: 12; top: 54 }
 
-    implicitWidth: 344
+    implicitWidth: 340
     implicitHeight: content.implicitHeight + 32
     color: "transparent"
     visible: shouldShow || panel.opacity > 0
 
+    WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: shouldShow ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     Process {
@@ -59,6 +59,32 @@ PanelWindow {
     }
 
     function toggle(): void { root.shouldShow = !root.shouldShow }
+
+    function stateText(d) {
+        if (d.state === BluetoothDeviceState.Connecting) return "connecting.."
+        if (d.connected) return "connected"
+        if (d.state === BluetoothDeviceState.Disconnecting) return "disconnecting.."
+        if (d.bonded) return "paired"
+        return "available"
+    }
+
+    component Corner: Item {
+        property bool isTop: true
+        property bool isLeft: true
+        implicitWidth: 12
+        implicitHeight: 12
+
+        Rectangle {
+            width: 12; height: 2
+            y: parent.isTop ? 0 : parent.height - 2
+            color: root.cPrimary
+        }
+        Rectangle {
+            width: 2; height: 12
+            x: parent.isLeft ? 0 : parent.width - 2
+            color: root.cPrimary
+        }
+    }
 
     FocusScope {
         id: panelContent
@@ -80,7 +106,6 @@ PanelWindow {
             onTriggered: if (!hoverHandler.hovered) root.shouldShow = false
         }
 
-        // Click outside closes.
         MouseArea { anchors.fill: parent; z: -1; onClicked: root.shouldShow = false }
 
         Rectangle {
@@ -103,139 +128,106 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: 16
-                spacing: 12
+                spacing: 10
 
-                // ---- Header: icon + title + connected device + toggle ----
+                // ---- top frame: ⌐ bluetooth ─── ¬ ----
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: 8
+
+                    Corner { isTop: true; isLeft: true }
 
                     Text {
-                        text: "󰂯"
-                        font.family: "Material Design Icons"
-                        font.pixelSize: 20
-                        color: root.adapter?.enabled ? root.cPrimary : root.cOnSurfaceVariant
+                        text: "bluetooth"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        font.letterSpacing: 1
+                        color: root.cPrimary
                     }
 
-                    ColumnLayout {
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: root.cPrimary }
+
+                    Corner { isTop: true; isLeft: false }
+                }
+
+                // ---- status line + [on]/[off] ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        Layout.leftMargin: 12
                         Layout.fillWidth: true
-                        spacing: 2
-
-                        Text {
-                            text: "Bluetooth"
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 15
-                            font.weight: Font.Bold
-                            color: root.cOnSurface
+                        text: {
+                            if (root.bluetooth.softBlocked) return "blocked by rfkill"
+                            const c = root.devices.filter(d => d.connected)
+                            if (c.length > 0) return c[0].name ?? c[0].alias ?? "device"
+                            return root.adapter?.enabled ? "no device connected" : "off"
                         }
-
-                        Text {
-                            readonly property var connected: root.devices.filter(d => d.connected)
-                            text: {
-                                if (root.bluetooth.softBlocked) return "Blocked by rfkill"
-                                if (connected.length > 0)
-                                    return connected[0].name ?? connected[0].alias ?? "Device"
-                                return root.adapter?.enabled ? "No device connected" : "Bluetooth off"
-                            }
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 11
-                            color: root.cOnSurfaceVariant
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        color: root.cOnSurfaceVariant
+                        elide: Text.ElideRight
                     }
 
-                    // M3 switch
-                    Rectangle {
-                        Layout.preferredWidth: 44
-                        Layout.preferredHeight: 24
-                        radius: 0
-                        color: root.adapter?.enabled
-                            ? root.cPrimary
-                            : Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.15)
-                        Behavior on color { ColorAnimation { duration: 150 } }
-
-                        Rectangle {
-                            width: 18; height: 18
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: root.adapter?.enabled ? parent.width - width - 3 : 3
-                            color: "#ffffff"
-                            Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                        }
+                    Text {
+                        text: root.adapter?.enabled ? "[on]" : "[off]"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        font.weight: Font.Bold
+                        color: root.adapter?.enabled ? root.cPrimary : root.cOnSurfaceVariant
 
                         MouseArea {
                             anchors.fill: parent
+                            anchors.margins: -6
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.bluetooth.togglePower()
                         }
                     }
                 }
 
-                // ---- Scan button ----
-                Rectangle {
+                // ---- scan line ----
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 36
-                    radius: 0
-                    color: scanArea.pressed
-                        ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12)
-                        : scanArea.containsMouse
-                            ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08)
-                            : root.cSurfaceContainer
-                    Behavior on color { ColorAnimation { duration: 150 } }
-                    opacity: root.adapter?.enabled ?? false ? 1.0 : 0.45
+                    spacing: 8
 
-                    RowLayout {
-                        anchors.centerIn: parent
-                        spacing: 8
+                    Text {
+                        Layout.leftMargin: 12
+                        text: root.adapter?.discovering ? "[scanning..]" : "[ scan ]"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        color: root.adapter?.discovering ? root.cPrimary : root.cOnSurface
+                        opacity: (root.adapter?.enabled ?? false) ? 1 : 0.45
 
-                        Text {
-                            text: root.adapter?.discovering ? "󰑐" : "󰑓"
-                            font.family: "Material Design Icons"
-                            font.pixelSize: 16
-                            color: root.adapter?.discovering ? root.cPrimary : root.cOnSurface
-
-                            RotationAnimation on rotation {
-                                running: root.adapter?.discovering ?? false
-                                from: 0; to: 360; duration: 1000; loops: Animation.Infinite
-                            }
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: if (root.adapter) root.adapter.discovering = !root.adapter.discovering
                         }
-
-                        Text {
-                            text: root.adapter?.discovering ? "Scanning..." : "Scan for devices"
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 12
-                            font.weight: Font.Medium
-                            color: root.cOnSurface
-                        }
-                    }
-
-                    MouseArea {
-                        id: scanArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: if (root.adapter) root.adapter.discovering = !root.adapter.discovering
                     }
                 }
 
-                // ---- Device list ----
-                Rectangle {
+                // ---- device list ----
+                Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: root.devices.length > 0
-                        ? Math.min(deviceList.contentHeight + 8, 260)
-                        : 96
-                    radius: 0
-                    color: root.cSurfaceContainerHigh
+                        ? Math.min(deviceList.contentHeight, 280)
+                        : 60
                     clip: true
 
                     ListView {
                         id: deviceList
                         anchors.fill: parent
-                        anchors.margins: 4
-                        spacing: 2
+                        spacing: 0
                         model: root.devices
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
+
+                        ScrollBar.vertical: ScrollBar {
+                            policy: parent.contentHeight > parent.height
+                                ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                        }
 
                         delegate: Rectangle {
                             id: deviceItem
@@ -243,111 +235,65 @@ PanelWindow {
                             readonly property bool isConnected: modelData.connected
 
                             width: deviceList.width
-                            height: 52
-                            radius: 0
-                            color: itemArea.pressed
-                                ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12)
-                                : itemArea.containsMouse
-                                    ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08)
-                                    : "transparent"
-                            Behavior on color { ColorAnimation { duration: 150 } }
+                            height: 26
+                            color: itemArea.containsMouse
+                                ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.06)
+                                : "transparent"
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 12
-                                spacing: 10
+                                anchors.leftMargin: 30
+                                anchors.rightMargin: 8
+                                spacing: 0
 
                                 Text {
-                                    text: {
-                                        const icon = deviceItem.modelData.icon || ""
-                                        if (icon.includes("audio")) return "󰋋"
-                                        if (icon.includes("phone")) return "󰄜"
-                                        if (icon.includes("computer")) return "󰌢"
-                                        if (icon.includes("mouse")) return "󰍽"
-                                        if (icon.includes("keyboard")) return "󰌌"
-                                        return "󰂯"
-                                    }
-                                    font.family: "Material Design Icons"
-                                    font.pixelSize: 18
+                                    Layout.preferredWidth: 18
+                                    text: deviceItem.isConnected ? "▸" : ""
+                                    font.family: root.mono
+                                    font.pixelSize: 12
+                                    color: root.cPrimary
+                                }
+
+                                Text {
+                                    text: deviceItem.isConnected ? "(•) " : "( ) "
+                                    font.family: root.mono
+                                    font.pixelSize: 12
                                     color: deviceItem.isConnected ? root.cPrimary : root.cOnSurfaceVariant
                                 }
 
-                                ColumnLayout {
+                                Text {
                                     Layout.fillWidth: true
-                                    spacing: 2
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: deviceItem.modelData.name ?? deviceItem.modelData.address ?? "Unknown"
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        font.pixelSize: 12
-                                        font.weight: Font.Medium
-                                        color: root.cOnSurface
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        text: {
-                                            if (deviceItem.modelData.state === BluetoothDeviceState.Connecting) return "Connecting..."
-                                            if (deviceItem.isConnected) return "Connected"
-                                            if (deviceItem.modelData.state === BluetoothDeviceState.Disconnecting) return "Disconnecting..."
-                                            if (deviceItem.modelData.bonded) return "Paired"
-                                            return "Available"
-                                        }
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        font.pixelSize: 10
-                                        color: deviceItem.isConnected ? root.cPrimary : root.cOnSurfaceVariant
-                                    }
+                                    text: deviceItem.modelData.name ?? deviceItem.modelData.address ?? "unknown"
+                                    font.family: root.mono
+                                    font.pixelSize: 12
+                                    font.weight: deviceItem.isConnected ? Font.Bold : Font.Normal
+                                    color: deviceItem.isConnected ? root.cPrimary : root.cOnSurface
+                                    elide: Text.ElideRight
                                 }
 
-                                Rectangle {
-                                    Layout.preferredWidth: 28
-                                    Layout.preferredHeight: 28
-                                    radius: 0
-                                    color: actionArea.pressed
-                                        ? Qt.rgba(root.cPrimary.r, root.cPrimary.g, root.cPrimary.b, 0.15)
-                                        : "transparent"
-                                    Behavior on color { ColorAnimation { duration: 100 } }
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: deviceItem.isConnected ? "󰌊" : "󰌘"
-                                        font.family: "Material Design Icons"
-                                        font.pixelSize: 14
-                                        color: deviceItem.isConnected ? root.cPrimary : root.cOnSurfaceVariant
-                                    }
-
-                                    MouseArea {
-                                        id: actionArea
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            const d = deviceItem.modelData
-                                            if (d.connected) d.disconnect()
-                                            else d.connect()
-                                        }
-                                    }
+                                Text {
+                                    text: root.stateText(deviceItem.modelData)
+                                    font.family: root.mono
+                                    font.pixelSize: 10
+                                    color: deviceItem.isConnected ? root.cPrimary : root.cOnSurfaceVariant
+                                    opacity: 0.8
                                 }
 
-                                // Forget: removes the pairing profile
-                                // (bluetoothd forget). Hidden for devices
-                                // that were never paired.
+                                // forget marker for paired devices
                                 Text {
                                     visible: deviceItem.modelData.bonded
-                                    Layout.preferredWidth: 16
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: "󰆴"
-                                    font.family: "Material Design Icons"
-                                    font.pixelSize: 12
-                                    color: forgetArea.containsMouse ? root.cOnSurface : root.cOnSurfaceVariant
-                                    opacity: forgetArea.containsMouse ? 1.0 : 0.7
+                                    Layout.preferredWidth: 26
+                                    horizontalAlignment: Text.AlignRight
+                                    text: "[x]"
+                                    font.family: root.mono
+                                    font.pixelSize: 10
+                                    color: forgetArea.containsMouse ? root.cDestructive : root.cOnSurfaceVariant
+                                    opacity: forgetArea.containsMouse ? 1.0 : 0.6
 
                                     MouseArea {
                                         id: forgetArea
                                         anchors.fill: parent
-                                        anchors.margins: -6
+                                        anchors.margins: -4
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         z: 10
@@ -361,8 +307,6 @@ PanelWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 z: -1
-                                // Click anywhere on the row toggles connect:
-                                // same behavior as the action button.
                                 onClicked: {
                                     const d = deviceItem.modelData
                                     if (d.connected) d.disconnect()
@@ -372,68 +316,50 @@ PanelWindow {
                         }
                     }
 
-                    // Empty state
-                    ColumnLayout {
+                    Text {
                         anchors.centerIn: parent
                         visible: root.devices.length === 0
-                        spacing: 6
+                        text: root.adapter?.enabled ? "no devices found" : "bluetooth disabled"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        color: root.cOnSurfaceVariant
+                    }
+                }
 
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "󰂲"
-                            font.family: "Material Design Icons"
-                            font.pixelSize: 32
-                            color: Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.2)
-                        }
+                // ---- footer ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
 
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: root.adapter?.enabled ? "No devices found" : "Bluetooth disabled"
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 12
-                            color: root.cOnSurfaceVariant
+                    Text {
+                        Layout.leftMargin: 12
+                        Layout.fillWidth: true
+                        text: "settings"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        color: openArea.containsMouse ? root.cOnSurface : root.cOnSurfaceVariant
+
+                        MouseArea {
+                            id: openArea
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: settingsProcess.running = true
                         }
                     }
                 }
 
-                // ---- Footer: settings ----
-                Rectangle {
+                // ---- bottom frame ----
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 36
-                    radius: 0
-                    color: settingsArea.pressed
-                        ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12)
-                        : settingsArea.containsMouse
-                            ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08)
-                            : "transparent"
-                    Behavior on color { ColorAnimation { duration: 150 } }
+                    spacing: 8
 
-                    RowLayout {
-                        anchors.centerIn: parent
-                        spacing: 6
+                    Corner { isTop: false; isLeft: true }
 
-                        Text {
-                            text: "󰒓"
-                            font.family: "Material Design Icons"
-                            font.pixelSize: 14
-                            color: root.cOnSurfaceVariant
-                        }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: root.cPrimary }
 
-                        Text {
-                            text: "Bluetooth Settings"
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 12
-                            color: root.cOnSurfaceVariant
-                        }
-                    }
-
-                    MouseArea {
-                        id: settingsArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: settingsProcess.running = true
-                    }
+                    Corner { isTop: false; isLeft: false }
                 }
             }
         }

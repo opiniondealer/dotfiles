@@ -1,8 +1,6 @@
-// WiFi popup panel (dox-style): square corners everywhere, header with SSID
-// + status, plain 2-column metrics rows, known/other network sections where
-// only the active row has a card background, inline passphrase input inside
-// unsaved secured rows, and a wifi toggle. Hover auto-close is suppressed
-// while an input is open.
+// WiFi popup panel — TUI/terminal aesthetic (same family as VolumePanel):
+// corner-tick frame, inline lowercase title, text toggle, plain mono metrics,
+// section headers, radio + ▸ device rows, inline passphrase prompt.
 //   quickshell ipc -p ~/.config/quickshell-controlcenter call network toggle
 
 import QtQuick 6.8
@@ -30,15 +28,12 @@ PanelWindow {
     readonly property var otherNetworks: sortedNetworks.filter(n => knownNetworks.indexOf(n) === -1)
 
     readonly property color cSurface: pywal.surface
-    readonly property color cSurfaceContainer: pywal.surfaceContainer
-    readonly property color cSurfaceContainerHigh: pywal.surfaceContainerHigh
     readonly property color cPrimary: pywal.primary
     readonly property color cOnSurface: pywal.foreground
     readonly property color cOnSurfaceVariant: pywal.onSurfaceMuted
+    readonly property color cDestructive: pywal.scDestructive
 
-    // Mockup-style mono font stack.
     readonly property string mono: "JetBrainsMono Nerd Font"
-    readonly property string mdi: "Material Design Icons"
 
     property bool shouldShow: false
     // SSID of the row whose inline passphrase input is open (empty = none).
@@ -49,21 +44,19 @@ PanelWindow {
         else network.stopMetrics()
     }
 
-    // Follow the focused monitor. Reading the name through a plain property
-    // binding keeps this reactive: Hyprland.focusedMonitor changes notify the
-    // binding, which re-resolves the matching Quickshell screen.
     readonly property string targetScreenName: QsServices.Hypr.focusedMonitorName
     screen: Quickshell.screens.find(s => s.name === targetScreenName)
         ?? Quickshell.screens[0]
 
     anchors { top: true; right: true }
-    margins { right: 12; top: 12 }
+    margins { right: 12; top: 54 }
 
-    implicitWidth: 344
+    implicitWidth: 340
     implicitHeight: content.implicitHeight + 32
     color: "transparent"
     visible: shouldShow || panel.opacity > 0
 
+    WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: shouldShow ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     Process {
@@ -83,46 +76,53 @@ PanelWindow {
         return (bytesPerSec / 1048576).toFixed(1) + " MB/s"
     }
 
-    // ---- Metric row: muted label left, bold value right ----
-    component MetricRow: Item {
-        required property string label
-        required property string value
-        Layout.fillWidth: true
-        Layout.preferredHeight: 18
-        RowLayout {
-            anchors.fill: parent
-            spacing: 8
-            Text {
-                Layout.fillWidth: true
-                text: parent.parent.label
-                font.family: root.mono
-                font.pixelSize: 11
-                color: root.cOnSurfaceVariant
-            }
-            Text {
-                text: parent.parent.value
-                font.family: root.mono
-                font.pixelSize: 11
-                font.weight: Font.Bold
-                color: root.cOnSurface
-            }
+    function fmtTotal(bytes: real): string {
+        if (bytes < 1024) return Math.round(bytes) + " B"
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB"
+        if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + " MB"
+        return (bytes / 1073741824).toFixed(2) + " GB"
+    }
+
+    component Corner: Item {
+        property bool isTop: true
+        property bool isLeft: true
+        implicitWidth: 12
+        implicitHeight: 12
+
+        Rectangle {
+            width: 12; height: 2
+            y: parent.isTop ? 0 : parent.height - 2
+            color: root.cPrimary
+        }
+        Rectangle {
+            width: 2; height: 12
+            x: parent.isLeft ? 0 : parent.width - 2
+            color: root.cPrimary
         }
     }
 
-    // ---- Metric pair: two label/value rows side by side ----
-    component MetricPair: RowLayout {
-        property string labelA
-        property string valueA
-        property string labelB
-        property string valueB
-        Layout.fillWidth: true
-        spacing: 16
-        MetricRow { label: parent.labelA; value: parent.valueA }
-        MetricRow { label: parent.labelB; value: parent.valueB }
+    // label + value metric cell
+    component Metric: RowLayout {
+        property string label
+        property string value
+        spacing: 6
+        Text {
+            text: parent.label
+            font.family: root.mono
+            font.pixelSize: 10
+            color: root.cOnSurfaceVariant
+            opacity: 0.85
+        }
+        Text {
+            text: parent.value
+            font.family: root.mono
+            font.pixelSize: 11
+            font.weight: Font.Bold
+            color: root.cOnSurface
+        }
     }
 
-    // ---- Network row: square, card bg only when active; unsaved secured
-    // rows expand an inline passphrase input instead of opening a dialog ----
+    // ---- network row: ▸ gutter, radio, ssid, %, [x] ----
     component NetRow: Rectangle {
         id: netItem
         required property var modelData
@@ -131,8 +131,6 @@ PanelWindow {
         readonly property bool isSaved: root.network.isNetworkSaved(ssid)
         readonly property bool needsPass: !isActive && !isSaved && modelData.isSecure
 
-        // Row click never disconnects: clicking the network you are already
-        // on must not drop your session.
         function activate(): void {
             if (isActive) return
             if (isSaved || !modelData.isSecure) {
@@ -140,25 +138,35 @@ PanelWindow {
             } else {
                 passInput.text = ""
                 root.openSSID = netItem.ssid
-                rowHeight.targetHeight = 44 + 44
+                rowHeight.targetHeight = 30 + 34
                 Qt.callLater(passInput.forceActiveFocus)
             }
+        }
+
+        function confirmPass(): void {
+            if (passInput.text.length === 0) return
+            root.network.connectToNetwork(netItem.ssid, passInput.text)
+            root.openSSID = ""
+            rowHeight.targetHeight = 30
+            passInput.text = ""
+        }
+
+        function cancelPass(): void {
+            root.openSSID = ""
+            rowHeight.targetHeight = 30
+            passInput.text = ""
         }
 
         width: ListView.view.width
         height: rowHeight.targetHeight
         Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-        color: isActive
-            ? (itemArea.pressed
-                ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.14)
-                : root.cSurfaceContainerHigh)
+        color: itemArea.containsMouse
+            ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.06)
             : "transparent"
-        Behavior on color { ColorAnimation { duration: 150 } }
 
-        // Height animator lives outside delegate bindings for clarity.
         QtObject {
             id: rowHeight
-            property int targetHeight: 44
+            property int targetHeight: 30
         }
 
         ColumnLayout {
@@ -167,84 +175,59 @@ PanelWindow {
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 44
-                Layout.leftMargin: netItem.isActive ? 12 : 6
-                Layout.rightMargin: 12
-                spacing: 10
+                Layout.preferredHeight: 30
+                Layout.leftMargin: 22
+                Layout.rightMargin: 8
+                spacing: 0
 
                 Text {
-                    text: {
-                        const s = netItem.modelData.strength
-                        if (s >= 75) return "󰤨"
-                        if (s >= 50) return "󰤥"
-                        if (s >= 25) return "󰤢"
-                        return "󰤟"
-                    }
-                    font.family: root.mdi
-                    font.pixelSize: 17
+                    Layout.preferredWidth: 18
+                    text: netItem.isActive ? "▸" : ""
+                    font.family: root.mono
+                    font.pixelSize: 12
+                    color: root.cPrimary
+                }
+
+                Text {
+                    text: netItem.isActive ? "(•) " : "( ) "
+                    font.family: root.mono
+                    font.pixelSize: 12
                     color: netItem.isActive ? root.cPrimary : root.cOnSurfaceVariant
                 }
 
-                ColumnLayout {
+                Text {
                     Layout.fillWidth: true
-                    spacing: 2
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: netItem.ssid
-                        font.family: root.mono
-                        font.pixelSize: 12
-                        font.weight: netItem.isActive ? Font.Bold : Font.Normal
-                        color: root.cOnSurface
-                        elide: Text.ElideRight
-                    }
-
-                    Text {
-                        visible: netItem.isActive
-                        text: "Connected"
-                        font.family: root.mono
-                        font.pixelSize: 10
-                        color: root.cOnSurfaceVariant
-                    }
+                    text: netItem.ssid + (netItem.modelData.isSecure ? " *" : "")
+                    font.family: root.mono
+                    font.pixelSize: 12
+                    font.weight: netItem.isActive ? Font.Bold : Font.Normal
+                    color: netItem.isActive ? root.cPrimary : root.cOnSurface
+                    elide: Text.ElideRight
                 }
 
                 Text {
-                    visible: !netItem.isActive
                     text: netItem.modelData.strength + "%"
                     font.family: root.mono
                     font.pixelSize: 10
                     color: root.cOnSurfaceVariant
-                    opacity: 0.7
+                    opacity: 0.8
                 }
 
-                Text {
-                    visible: netItem.modelData.isSecure && !netItem.isActive
-                    Layout.preferredWidth: 12
-                    horizontalAlignment: Text.AlignHCenter
-                    text: "󰌾"
-                    font.family: root.mdi
-                    font.pixelSize: 11
-                    color: root.cOnSurfaceVariant
-                    opacity: 0.7
-                }
-
-                // Forget button: only for saved (known) rows, sits right of
-                // the lock icon. Deletes the connection profile; hidden for
-                // unsaved rows so the lock has no click neighbour there.
+                // forget marker for saved rows
                 Text {
                     visible: netItem.isSaved && !netItem.isActive
-                    Layout.preferredWidth: 16
-                    horizontalAlignment: Text.AlignHCenter
-                    text: "󰆴"
-                    font.family: root.mdi
-                    font.pixelSize: 12
-                    color: forgetArea.containsMouse ? root.cOnSurface : root.cOnSurfaceVariant
-                    opacity: forgetArea.containsMouse ? 1.0 : 0.7
+                    Layout.preferredWidth: 28
+                    horizontalAlignment: Text.AlignRight
+                    text: "[x]"
+                    font.family: root.mono
+                    font.pixelSize: 10
+                    color: forgetArea.containsMouse ? root.cDestructive : root.cOnSurfaceVariant
+                    opacity: forgetArea.containsMouse ? 1.0 : 0.6
 
                     MouseArea {
                         id: forgetArea
                         anchors.fill: parent
-                        anchors.margins: -6
+                        anchors.margins: -4
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         z: 10
@@ -253,31 +236,37 @@ PanelWindow {
                 }
             }
 
-            // Inline passphrase input (cp-input-pass style): square bordered
-            // field + confirm check button.
+            // Inline passphrase prompt: > [field] [ok] [x]
             RowLayout {
                 visible: netItem.needsPass && root.openSSID === netItem.ssid
                 Layout.fillWidth: true
-                Layout.preferredHeight: 36
-                Layout.leftMargin: 6
+                Layout.preferredHeight: 34
+                Layout.leftMargin: 40
                 Layout.rightMargin: 8
-                Layout.bottomMargin: 6
+                Layout.bottomMargin: 0
                 spacing: 6
+
+                Text {
+                    text: ">"
+                    font.family: root.mono
+                    font.pixelSize: 12
+                    color: root.cPrimary
+                }
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    color: root.cSurfaceContainer
+                    Layout.preferredHeight: 26
+                    color: "transparent"
                     border.width: 1
-                    border.color: passInput.activeFocus ? root.cPrimary : root.cSurfaceContainerHigh
+                    border.color: passInput.activeFocus ? root.cPrimary : root.cOnSurfaceVariant
 
                     TextField {
                         id: passInput
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
                         visible: netItem.needsPass && root.openSSID === netItem.ssid
-                        placeholderText: "Passphrase"
+                        placeholderText: "passphrase"
                         placeholderTextColor: Qt.rgba(root.cOnSurfaceVariant.r, root.cOnSurfaceVariant.g, root.cOnSurfaceVariant.b, 0.6)
                         echoMode: TextInput.Password
                         color: root.cOnSurface
@@ -290,48 +279,32 @@ PanelWindow {
                     }
                 }
 
-                Rectangle {
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
-                    color: passInput.text.length > 0
-                        ? root.cPrimary
-                        : Qt.rgba(root.cPrimary.r, root.cPrimary.g, root.cPrimary.b, 0.35)
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: ""
-                        font.family: root.mdi
-                        font.pixelSize: 15
-                        color: passInput.text.length > 0 ? "#0e0e0e" : root.cOnSurfaceVariant
-                    }
+                Text {
+                    text: "[ok]"
+                    font.family: root.mono
+                    font.pixelSize: 11
+                    color: passInput.text.length > 0 ? root.cPrimary : root.cOnSurfaceVariant
+                    opacity: passInput.text.length > 0 ? 1 : 0.4
 
                     MouseArea {
                         anchors.fill: parent
+                        anchors.margins: -4
                         enabled: passInput.text.length > 0
                         cursorShape: Qt.PointingHandCursor
                         onClicked: netItem.confirmPass()
                     }
                 }
 
-                // Cancel: dismiss without connecting.
-                Rectangle {
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
-                    color: cancelArea.containsMouse
-                        ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12)
-                        : "transparent"
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: ""
-                        font.family: root.mdi
-                        font.pixelSize: 14
-                        color: root.cOnSurfaceVariant
-                    }
+                Text {
+                    text: "[x]"
+                    font.family: root.mono
+                    font.pixelSize: 11
+                    color: cancelArea.containsMouse ? root.cOnSurface : root.cOnSurfaceVariant
 
                     MouseArea {
                         id: cancelArea
                         anchors.fill: parent
+                        anchors.margins: -4
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: netItem.cancelPass()
@@ -340,29 +313,12 @@ PanelWindow {
             }
         }
 
-        function confirmPass(): void {
-            if (passInput.text.length === 0) return
-            root.network.connectToNetwork(netItem.ssid, passInput.text)
-            root.openSSID = ""
-            rowHeight.targetHeight = 44
-            passInput.text = ""
-        }
-
-        function cancelPass(): void {
-            root.openSSID = ""
-            rowHeight.targetHeight = 44
-            passInput.text = ""
-        }
-
-        // Click strip covers only the 44px header of the row (not the
-        // inline input below it). z: -1 puts it under the forget button
-        // (z: 10) while passive Text items pass clicks through to it.
         MouseArea {
             id: itemArea
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 44
+            height: 30
             z: -1
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
@@ -370,13 +326,12 @@ PanelWindow {
         }
     }
 
-    // ---- Section header: small uppercase muted ----
     component SectionLabel: Text {
         required property string title
         text: title
         font.family: root.mono
         font.pixelSize: 10
-        font.letterSpacing: 1.2
+        font.letterSpacing: 1
         color: root.cOnSurfaceVariant
         opacity: 0.85
     }
@@ -429,150 +384,143 @@ PanelWindow {
 
             ColumnLayout {
                 id: content
-                width: parent.width - 36
+                width: parent.width - 32
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
-                anchors.topMargin: 18
-                spacing: 12
+                anchors.topMargin: 16
+                spacing: 8
 
-                // ---- Header: icon + SSID/status + rescan + toggle ----
+                // ---- top frame: ⌐ wifi ─── ¬ ----
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: 8
+
+                    Corner { isTop: true; isLeft: true }
 
                     Text {
-                        text: root.network.wifiEnabled ? "󰖩" : "󰖪"
-                        font.family: root.mdi
-                        font.pixelSize: 20
-                        color: root.network.wifiEnabled ? root.cPrimary : root.cOnSurfaceVariant
+                        text: "wifi"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        font.letterSpacing: 1
+                        color: root.cPrimary
                     }
 
-                    ColumnLayout {
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: root.cPrimary }
+
+                    Corner { isTop: true; isLeft: false }
+                }
+
+                // ---- status + [on]/[off] ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        Layout.leftMargin: 12
                         Layout.fillWidth: true
-                        spacing: 1
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: root.network.active ? root.network.active.ssid
-                                : (root.network.wifiEnabled ? "WiFi" : "WiFi off")
-                            font.family: root.mono
-                            font.pixelSize: 15
-                            font.weight: Font.Bold
-                            color: root.cOnSurface
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            text: root.network.active ? "Connected"
-                                : root.network.wifiEnabled ? "Not connected" : "Disabled"
-                            font.family: root.mono
-                            font.pixelSize: 10
-                            font.letterSpacing: 0.8
-                            color: root.cOnSurfaceVariant
-                        }
+                        text: root.network.active ? root.network.active.ssid
+                            : (root.network.wifiEnabled ? "not connected" : "off")
+                        font.family: root.mono
+                        font.pixelSize: 13
+                        font.weight: Font.Bold
+                        color: root.network.active ? root.cOnSurface : root.cOnSurfaceVariant
+                        elide: Text.ElideRight
                     }
 
-                    // Rescan button (small icon)
-                    Rectangle {
-                        Layout.preferredWidth: 30
-                        Layout.preferredHeight: 30
-                        color: rescanArea.containsMouse
-                            ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08)
-                            : "transparent"
-                        Behavior on color { ColorAnimation { duration: 120 } }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "󰑓"
-                            font.family: root.mdi
-                            font.pixelSize: 15
-                            color: root.network.scanning ? root.cPrimary : root.cOnSurfaceVariant
-
-                            RotationAnimation on rotation {
-                                running: root.network.scanning
-                                from: 0; to: 360; duration: 1000; loops: Animation.Infinite
-                            }
-                        }
-
-                        MouseArea {
-                            id: rescanArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            enabled: root.network.wifiEnabled
-                            onClicked: root.network.rescanWifi()
-                        }
-                    }
-
-                    // Wifi toggle: square, mockup style
-                    Rectangle {
-                        Layout.preferredWidth: 44
-                        Layout.preferredHeight: 24
-                        color: root.network.wifiEnabled
-                            ? root.cPrimary
-                            : Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.15)
-                        Behavior on color { ColorAnimation { duration: 150 } }
-
-                        Rectangle {
-                            width: 18; height: 18
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: root.network.wifiEnabled ? parent.width - width - 3 : 3
-                            color: "#ffffff"
-                            Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                        }
+                    Text {
+                        text: root.network.wifiEnabled ? "[on]" : "[off]"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        font.weight: Font.Bold
+                        color: root.network.wifiEnabled ? root.cPrimary : root.cOnSurfaceVariant
 
                         MouseArea {
                             anchors.fill: parent
+                            anchors.margins: -6
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.network.toggleWifi()
                         }
                     }
                 }
 
-                // ---- Metrics: plain label/value rows, 2 columns, 4 rows ----
+                // ---- metrics: two compact rows ----
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 3
+                    spacing: 2
                     visible: root.network.wifiEnabled
 
-                    MetricPair {
-                        labelA: "Ping"
-                        valueA: root.network.pingMs >= 0 ? root.network.pingMs.toFixed(0) + " ms" : "--"
-                        labelB: "Packet Loss"
-                        valueB: root.network.packetLoss + "%"
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 12
+                        spacing: 14
+                        Metric {
+                            Layout.fillWidth: true
+                            label: "ping"
+                            value: root.network.pingMs >= 0 ? root.network.pingMs.toFixed(0) + "ms" : "--"
+                        }
+                        Metric {
+                            Layout.fillWidth: true
+                            label: "loss"
+                            value: root.network.packetLoss + "%"
+                        }
+                        Metric {
+                            Layout.fillWidth: true
+                            label: "down"
+                            value: root.fmtRate(root.network.downRate)
+                        }
+                        Metric {
+                            Layout.fillWidth: true
+                            label: "up"
+                            value: root.fmtRate(root.network.upRate)
+                        }
                     }
-                    MetricPair {
-                        labelA: "Receiving"
-                        valueA: root.fmtRate(root.network.downRate)
-                        labelB: "Sending"
-                        valueB: root.fmtRate(root.network.upRate)
-                    }
-                    MetricPair {
-                        labelA: "Downloaded"
-                        valueA: root.fmtTotal(root.network.totalDown)
-                        labelB: "Uploaded"
-                        valueB: root.fmtTotal(root.network.totalUp)
-                    }
-                    MetricPair {
-                        labelA: "IP Address"
-                        valueA: root.network.ipAddress || "--"
-                        labelB: "Gateway"
-                        valueB: root.network.gateway || "--"
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 12
+                        spacing: 14
+                        Metric {
+                            Layout.fillWidth: true
+                            label: "ip"
+                            value: root.network.ipAddress || "--"
+                        }
+                        Metric {
+                            Layout.fillWidth: true
+                            label: "gw"
+                            value: root.network.gateway || "--"
+                        }
                     }
                 }
 
-                // ---- Divider before sections ----
-                Rectangle {
+                // ---- scan line ----
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08)
-                    visible: root.network.wifiEnabled
+                    spacing: 8
+
+                    Text {
+                        Layout.leftMargin: 12
+                        text: root.network.scanning ? "[scanning..]" : "[ scan ]"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        color: root.network.scanning ? root.cPrimary : root.cOnSurface
+                        opacity: root.network.wifiEnabled ? 1 : 0.45
+
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            cursorShape: Qt.PointingHandCursor
+                            enabled: root.network.wifiEnabled
+                            onClicked: root.network.rescanWifi()
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
                 }
 
-                // ---- Sections: Known + Other, scrollable ----
+                // ---- sections: known + other, scrollable ----
                 Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(sectionColumn.implicitHeight, 300)
+                    Layout.preferredHeight: Math.min(sectionColumn.implicitHeight, 260)
                     visible: root.network.wifiEnabled
                     clip: true
 
@@ -592,19 +540,19 @@ PanelWindow {
                         ColumnLayout {
                             id: sectionColumn
                             width: parent.width
-                            spacing: 4
+                            spacing: 0
 
                             SectionLabel {
-                                title: "KNOWN NETWORKS (" + root.knownNetworks.length + ")"
+                                title: "-- known networks (" + root.knownNetworks.length + ") --"
                                 visible: root.knownNetworks.length > 0
-                                Layout.leftMargin: 4
+                                Layout.leftMargin: 12
                             }
 
                             ListView {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: root.knownNetworks.length * 46
-                                    + (root.knownNetworks.some(n => n.ssid === root.openSSID) ? 44 : 0)
-                                spacing: 2
+                                Layout.preferredHeight: root.knownNetworks.length * 30
+                                    + (root.knownNetworks.some(n => n.ssid === root.openSSID) ? 34 : 0)
+                                spacing: 0
                                 interactive: false
                                 model: root.knownNetworks
                                 delegate: NetRow {}
@@ -612,95 +560,73 @@ PanelWindow {
                             }
 
                             SectionLabel {
-                                title: "OTHER NETWORKS (" + root.otherNetworks.length + ")"
+                                title: "-- other networks (" + root.otherNetworks.length + ") --"
                                 visible: root.otherNetworks.length > 0
-                                Layout.leftMargin: 4
+                                Layout.leftMargin: 12
                                 Layout.topMargin: 6
                             }
 
                             ListView {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: root.otherNetworks.length * 46
-                                    + (root.otherNetworks.some(n => n.ssid === root.openSSID) ? 44 : 0)
-                                spacing: 2
+                                Layout.preferredHeight: root.otherNetworks.length * 30
+                                    + (root.otherNetworks.some(n => n.ssid === root.openSSID) ? 34 : 0)
+                                spacing: 0
                                 interactive: false
                                 model: root.otherNetworks
                                 delegate: NetRow {}
                                 visible: root.otherNetworks.length > 0
                             }
 
-                            // Empty state
-                            ColumnLayout {
+                            Text {
                                 Layout.alignment: Qt.AlignHCenter
-                                Layout.topMargin: 20
-                                Layout.bottomMargin: 20
+                                Layout.topMargin: 14
+                                Layout.bottomMargin: 14
                                 visible: root.sortedNetworks.length === 0
-                                spacing: 6
-
-                                Text {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    text: "󰖪"
-                                    font.family: root.mdi
-                                    font.pixelSize: 26
-                                    color: Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.2)
-                                }
-
-                                Text {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    text: "No networks found"
-                                    font.family: root.mono
-                                    font.pixelSize: 11
-                                    color: root.cOnSurfaceVariant
-                                }
+                                text: "no networks found"
+                                font.family: root.mono
+                                font.pixelSize: 12
+                                color: root.cOnSurfaceVariant
                             }
                         }
                     }
                 }
 
-                // ---- Footer: settings, subtle ----
-                Rectangle {
+                // ---- footer ----
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 28
-                    color: settingsArea.containsMouse
-                        ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08)
-                        : "transparent"
-                    Behavior on color { ColorAnimation { duration: 120 } }
+                    spacing: 8
 
-                    RowLayout {
-                        anchors.centerIn: parent
-                        spacing: 6
+                    Text {
+                        Layout.leftMargin: 12
+                        Layout.fillWidth: true
+                        text: "settings"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        color: settingsArea.containsMouse ? root.cOnSurface : root.cOnSurfaceVariant
 
-                        Text {
-                            text: "󰒓"
-                            font.family: root.mdi
-                            font.pixelSize: 13
-                            color: root.cOnSurfaceVariant
-                        }
-
-                        Text {
-                            text: "Settings"
-                            font.family: root.mono
-                            font.pixelSize: 11
-                            color: root.cOnSurfaceVariant
+                        MouseArea {
+                            id: settingsArea
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: settingsProcess.running = true
                         }
                     }
+                }
 
-                    MouseArea {
-                        id: settingsArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: settingsProcess.running = true
-                    }
+                // ---- bottom frame ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Corner { isTop: false; isLeft: true }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: root.cPrimary }
+
+                    Corner { isTop: false; isLeft: false }
                 }
             }
         }
-    }
-
-    function fmtTotal(bytes: real): string {
-        if (bytes < 1024) return Math.round(bytes) + " B"
-        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB"
-        if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + " MB"
-        return (bytes / 1073741824).toFixed(2) + " GB"
     }
 }

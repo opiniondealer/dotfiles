@@ -1,6 +1,6 @@
-// Weather popup panel (omarchy-style, Serialchiller palette): big icon + temp,
-// location, FEELS/WIND/HUMID row, divider, 3-day forecast. Data via
-// services/weather-fetch.py (wttr.in, cache shared with bar module).
+// Weather popup panel — TUI/terminal aesthetic (same family as VolumePanel):
+// corner-tick frame, inline lowercase title, mono metrics, dashed divider,
+// 3-day text forecast. Data via services/weather-fetch.py (wttr.in cache).
 //   quickshell ipc -p ~/.config/quickshell-controlcenter call weather toggle
 
 import QtQuick 6.8
@@ -17,7 +17,6 @@ PanelWindow {
     readonly property var pywal: QsServices.Pywal
 
     readonly property color cSurface: pywal.surface
-    readonly property color cSurfaceContainer: pywal.surfaceContainer
     readonly property color cOnSurface: pywal.foreground
     readonly property color cOnSurfaceVariant: pywal.onSurfaceMuted
     readonly property color cPrimary: pywal.primary
@@ -36,31 +35,29 @@ PanelWindow {
 
     // WMO weatherCode -> MDI icon (render-tested set)
     function iconFor(code) {
-        if (code < 0) return "\uDB81\uDD90"      // cloudy fallback
+        if (code < 0) return "\uDB81\uDD90"
         if (code >= 900) return "\uDB81\uDD90"
-        if (code >= 803) return "\uDB81\uDD90"      // 󰖐 cloudy
-        if (code >= 801) return "\uDB81\uDD95"      // 󰖕 partly
-        if (code >= 800) return "\uDB81\uDDA8"      // 󰖨 sun
-        if (code >= 700) return "\uDB81\uDD91"      // 󰖑 fog
-        if (code >= 600) return "\uDB81\uDD98"      // 󰖘 snow
-        if (code >= 500) return "\uDB81\uDD97"      // 󰖗 rain
-        if (code >= 300) return "\uDB81\uDD92"      // 󰖂 drizzle
-        if (code >= 200) return "\uDB81\uDE7E"      // 󰙾 thunder
+        if (code >= 803) return "\uDB81\uDD90"
+        if (code >= 801) return "\uDB81\uDD95"
+        if (code >= 800) return "\uDB81\uDDA8"
+        if (code >= 700) return "\uDB81\uDD91"
+        if (code >= 600) return "\uDB81\uDD98"
+        if (code >= 500) return "\uDB81\uDD97"
+        if (code >= 300) return "\uDB81\uDD92"
+        if (code >= 200) return "\uDB81\uDE7E"
         return "\uDB81\uDD90"
     }
 
     function dayName(iso) {
         const d = new Date(iso + "T12:00:00")
-        return ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"][d.getDay()]
+        return ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][d.getDay()]
     }
 
-    // Follow the focused monitor.
     readonly property string targetScreenName: QsServices.Hypr.focusedMonitorName
     screen: Quickshell.screens.find(s => s.name === targetScreenName)
         ?? Quickshell.screens[0]
 
     anchors { top: true; left: true; right: true }
-    // Centered under the weather+clock pill.
     margins {
         left: (screen.width - implicitWidth) / 2
         right: (screen.width - implicitWidth) / 2
@@ -72,7 +69,6 @@ PanelWindow {
     color: "transparent"
     visible: shouldShow || panel.opacity > 0
 
-    // No exclusive zone: windows must not shift when the panel appears.
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: shouldShow ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
@@ -101,6 +97,24 @@ PanelWindow {
                     root.wxData = null
                 }
             }
+        }
+    }
+
+    component Corner: Item {
+        property bool isTop: true
+        property bool isLeft: true
+        implicitWidth: 12
+        implicitHeight: 12
+
+        Rectangle {
+            width: 12; height: 2
+            y: parent.isTop ? 0 : parent.height - 2
+            color: root.cPrimary
+        }
+        Rectangle {
+            width: 2; height: 12
+            x: parent.isLeft ? 0 : parent.width - 2
+            color: root.cPrimary
         }
     }
 
@@ -146,143 +160,155 @@ PanelWindow {
 
             ColumnLayout {
                 id: content
-                width: parent.width - 20
+                width: parent.width - 32
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
-                anchors.topMargin: 18
-                spacing: 14
+                anchors.topMargin: 16
+                spacing: 10
 
-                // ---- Top: big icon + temp | right: city, feels/wind/humid ----
+                // ---- top frame: ⌐ weather ─── ¬ ----
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 24
+                    spacing: 8
 
-                    // Big icon + temp
-                    RowLayout {
-                        spacing: 8
+                    Corner { isTop: true; isLeft: true }
 
-                        Text {
-                            text: root.bigIcon
-                            font.family: root.mdi
-                            font.pixelSize: 52
-                            color: root.cOnSurface
-                        }
-
-                        Text {
-                            text: root.wxData ? root.wxData.temp : "--"
-                            font.family: root.mono
-                            font.pixelSize: 44
-                            font.weight: Font.Light
-                            color: root.cOnSurface
-                        }
-
-                        Text {
-                            text: "°C"
-                            font.family: root.mono
-                            font.pixelSize: 16
-                            color: root.cOnSurfaceVariant
-                            Layout.alignment: Qt.AlignTop
-                            Layout.topMargin: 12
-                        }
+                    Text {
+                        text: "weather"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        font.letterSpacing: 1
+                        color: root.cPrimary
                     }
 
-                    // No fillWidth spacer: keep the two groups close.
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: root.cPrimary }
 
-                    // Location + metrics
+                    Corner { isTop: true; isLeft: false }
+                }
+
+                // ---- big temp + icon + condition ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 12
+                    spacing: 12
+
+                    Text {
+                        text: root.bigIcon
+                        font.family: root.mdi
+                        font.pixelSize: 44
+                        color: root.cOnSurface
+                    }
+
+                    Text {
+                        text: root.wxData ? root.wxData.temp + "°C" : "--"
+                        font.family: root.mono
+                        font.pixelSize: 36
+                        font.weight: Font.Bold
+                        color: root.cOnSurface
+                    }
+
                     ColumnLayout {
-                        spacing: 4
+                        Layout.fillWidth: true
+                        spacing: 2
 
-                        RowLayout {
-                            spacing: 6
-
-                            Text {
-                                text: root.fetchError !== "" ? root.fetchError : root.location
-                                font.family: root.mono
-                                font.pixelSize: 12
-                                font.letterSpacing: 1
-                                color: root.cOnSurfaceVariant
-                                elide: Text.ElideRight
-                            }
+                        Text {
+                            text: root.wxData ? root.wxData.desc.toLowerCase() : ""
+                            font.family: root.mono
+                            font.pixelSize: 13
+                            color: root.cOnSurface
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
                         }
 
-                        RowLayout {
-                            spacing: 18
-
-                            ColumnLayout {
-                                spacing: 2
-                                Text { text: "FEELS"; font.family: root.mono; font.pixelSize: 9; font.letterSpacing: 1; color: root.cOnSurfaceVariant }
-                                Text { text: root.wxData ? root.wxData.feels + "°C" : "--"; font.family: root.mono; font.pixelSize: 14; color: root.cOnSurface }
-                            }
-
-                            ColumnLayout {
-                                spacing: 2
-                                Text { text: "WIND"; font.family: root.mono; font.pixelSize: 9; font.letterSpacing: 1; color: root.cOnSurfaceVariant }
-                                Text { text: root.wxData ? root.wxData.wind + " km/h" : "--"; font.family: root.mono; font.pixelSize: 14; color: root.cOnSurface }
-                            }
-
-                            ColumnLayout {
-                                spacing: 2
-                                Text { text: "HUMID"; font.family: root.mono; font.pixelSize: 9; font.letterSpacing: 1; color: root.cOnSurfaceVariant }
-                                Text { text: root.wxData ? root.wxData.humidity + "%" : "--"; font.family: root.mono; font.pixelSize: 14; color: root.cOnSurface }
-                            }
+                        Text {
+                            text: root.fetchError !== "" ? root.fetchError : root.location
+                            font.family: root.mono
+                            font.pixelSize: 11
+                            color: root.cOnSurfaceVariant
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
                         }
                     }
                 }
 
-                // ---- Divider ----
-                Rectangle {
+                // ---- metrics line ----
+                Text {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.12)
+                    Layout.leftMargin: 12
+                    text: root.wxData
+                        ? "feels " + root.wxData.feels + "°  wind " + root.wxData.wind + "km/h " + (root.wxData.winddir || "") + "  humid " + root.wxData.humidity + "%"
+                        : ""
+                    font.family: root.mono
+                    font.pixelSize: 11
+                    color: root.cOnSurfaceVariant
+                }
+
+                // ---- dashed divider ----
+                Text {
+                    Layout.fillWidth: true
+                    text: Array(60).join("-")
+                    font.family: root.mono
+                    font.pixelSize: 10
+                    color: root.cPrimary
+                    opacity: 0.6
+                    elide: Text.ElideRight
                 }
 
                 // ---- 3-day forecast ----
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.leftMargin: 12
+                    Layout.rightMargin: 12
                     spacing: 0
 
                     Repeater {
                         model: root.wxData ? root.wxData.forecast : []
 
-                        // Equal-width cell, content centered: distributes the
-                        // three days evenly across the panel width.
                         Item {
                             required property var modelData
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 46
+                            Layout.preferredHeight: 28
 
                             RowLayout {
                                 anchors.centerIn: parent
-                                spacing: 10
+                                spacing: 6
 
                                 Text {
                                     text: root.iconFor(modelData.code)
                                     font.family: root.mdi
-                                    font.pixelSize: 22
+                                    font.pixelSize: 16
                                     color: root.cOnSurface
                                 }
 
-                                ColumnLayout {
-                                    spacing: 1
+                                Text {
+                                    text: root.dayName(modelData.date)
+                                    font.family: root.mono
+                                    font.pixelSize: 11
+                                    color: root.cOnSurfaceVariant
+                                }
 
-                                    Text {
-                                        text: root.dayName(modelData.date)
-                                        font.family: root.mono
-                                        font.pixelSize: 9
-                                        font.letterSpacing: 1
-                                        color: root.cOnSurfaceVariant
-                                    }
-
-                                    Text {
-                                        text: modelData.max + "° " + modelData.min + "°"
-                                        font.family: root.mono
-                                        font.pixelSize: 13
-                                        color: root.cOnSurface
-                                    }
+                                Text {
+                                    text: modelData.max + "/" + modelData.min + "°"
+                                    font.family: root.mono
+                                    font.pixelSize: 12
+                                    font.weight: Font.Bold
+                                    color: root.cOnSurface
                                 }
                             }
                         }
                     }
+                }
+
+                // ---- bottom frame ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Corner { isTop: false; isLeft: true }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: root.cPrimary }
+
+                    Corner { isTop: false; isLeft: false }
                 }
             }
         }
