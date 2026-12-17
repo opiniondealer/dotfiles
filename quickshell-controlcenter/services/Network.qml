@@ -253,15 +253,25 @@ Singleton {
                 let gw = ""
                 let iface = ""
                 let ip = ""
+                // `ip addr` prints "inet X/24 brd ... wlo1" (iface at the END,
+                // not "inet X dev IFACE"), so take the IP from the default
+                // route's `src` field and only fall back to scanning address
+                // blocks for the interface header.
+                let curIf = ""
                 const lines = text.split("\n")
                 for (const line of lines) {
                     const t = line.trim()
                     if (t.startsWith("default ") && !gw) {
                         const m = t.match(/default via (\S+) dev (\S+)/)
                         if (m) { gw = m[1]; iface = m[2] }
-                    } else if (iface && t.startsWith("inet ")) {
-                        const m = t.match(/inet (\S+) dev (\S+)/)
-                        if (m && m[2] === iface && !ip) ip = m[1]
+                        const sm = t.match(/\bsrc (\S+)/)
+                        if (sm && !ip) ip = sm[1]
+                    } else if (/^\d+: \S+:/.test(t)) {
+                        const dm = t.match(/^\d+: (\S+):/)
+                        if (dm) curIf = dm[1]
+                    } else if (curIf && curIf === iface && t.startsWith("inet ") && !ip) {
+                        const am = t.match(/inet (\S+)/)
+                        if (am) ip = am[1]
                     }
                 }
                 const changed = gw !== root._gateway
