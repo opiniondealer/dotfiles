@@ -1,11 +1,10 @@
-// Volume popup panel: scroll slider for output volume + input volume, and
-// device pickers (sinks/sources via wpctl). Square Serialchiller style,
-// follows the focused monitor like the other panels.
+// Volume popup panel — TUI/terminal aesthetic (frame + corner ticks, block
+// level bars with dithered remainder, radio-style device lists).
+// Click/drag the bar to set level, scroll to nudge, click OUT/IN label to mute.
 //   quickshell ipc -p ~/.config/quickshell-controlcenter call volume toggle
 
 import QtQuick 6.8
 import QtQuick.Layouts 6.8
-import QtQuick.Controls 6.8
 import Quickshell
 import Quickshell.Wayland
 import "../../services" as QsServices
@@ -18,15 +17,12 @@ PanelWindow {
     readonly property var audio: QsServices.Audio
 
     readonly property color cSurface: pywal.surface
-    readonly property color cSurfaceContainer: pywal.surfaceContainer
-    readonly property color cSurfaceContainerHigh: pywal.surfaceContainerHigh
-    readonly property color cPrimary: pywal.primary
-    readonly property color cOnSurface: pywal.foreground
+    readonly property color cPrimary: pywal.primary          // #91c5ff frame
+    readonly property color cOnSurface: pywal.foreground     // #fafafa
     readonly property color cOnSurfaceVariant: pywal.onSurfaceMuted
     readonly property color cDestructive: pywal.scDestructive
 
     readonly property string mono: "JetBrainsMono Nerd Font"
-    readonly property string mdi: "Material Design Icons"
 
     property bool shouldShow: false
 
@@ -38,7 +34,7 @@ PanelWindow {
     anchors { top: true; right: true }
     margins { right: 12; top: 12 }
 
-    implicitWidth: 344
+    implicitWidth: 340
     implicitHeight: content.implicitHeight + 32
     color: "transparent"
     visible: shouldShow || panel.opacity > 0
@@ -52,12 +48,184 @@ PanelWindow {
         root.shouldShow = !root.shouldShow
     }
 
-    function sinkIcon(): string {
-        if (!audio.ready || audio.muted) return "󰸈"
-        if (audio.percentage === 0) return "󰸈"
-        if (audio.percentage < 33) return "󰕿"
-        if (audio.percentage < 66) return "󰖀"
-        return "󰕾"
+    // Shorten long ALSA names for the list ("Alder Lake ... Controller X" -> "X")
+    function shortName(name) {
+        return name.replace(/High Definition Audio Controller\s*/g, "")
+                   .replace(/^Alder Lake [A-Z-]+\s*/, "")
+                   .trim() || name
+    }
+
+    // ---- frame corner: 2px L-shaped tick ----
+    component Corner: Item {
+        property bool isTop: true
+        property bool isLeft: true
+        implicitWidth: 12
+        implicitHeight: 12
+
+        Rectangle {
+            width: 12
+            height: 2
+            x: 0
+            y: parent.isTop ? 0 : parent.height - 2
+            color: root.cPrimary
+        }
+        Rectangle {
+            width: 2
+            height: 12
+            x: parent.isLeft ? 0 : parent.width - 2
+            y: 0
+            color: root.cPrimary
+        }
+    }
+
+    // ---- level bar: solid fill + dithered remainder ----
+    component LevelBar: Item {
+        id: bar
+        property real value: 0
+        property bool muted: false
+        Layout.fillWidth: true
+        Layout.preferredHeight: 20
+
+        readonly property real clamped: Math.max(0, Math.min(1, value))
+
+        Rectangle {
+            width: bar.width * bar.clamped
+            height: bar.height
+            color: bar.muted ? root.cDestructive : root.cOnSurface
+        }
+
+        Canvas {
+            x: bar.width * bar.clamped
+            width: bar.width - x
+            height: bar.height
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.reset()
+                ctx.fillStyle = Qt.rgba(1, 1, 1, 0.45)
+                for (let yy = 0; yy < height; yy += 4) {
+                    const off = ((yy / 4) % 2) * 2
+                    for (let xx = off; xx < width; xx += 4)
+                        ctx.fillRect(xx, yy, 2, 2)
+                }
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            anchors.margins: -4
+            cursorShape: Qt.PointingHandCursor
+            onClicked: (m) => bar.setFromX(m.x + 4)
+            onPositionChanged: (m) => { if (pressed) bar.setFromX(m.x + 4) }
+        }
+
+        WheelHandler {
+            onWheel: (e) => bar.nudge(e.angleDelta.y > 0 ? 0.02 : -0.02)
+        }
+
+        function setFromX(px) {
+            bar.value = Math.max(0, Math.min(1, px / (bar.width + 8)))
+            bar.commit(bar.value)
+        }
+        function nudge(d) { bar.commit(Math.max(0, Math.min(1.5, bar.value + d))) }
+        signal commit(real v)
+    }
+
+    // ---- device row: ▸ gutter + radio + name ----
+    component DeviceRow: Rectangle {
+        id: devRow
+        required property var modelData
+        property bool isSource: false
+        Layout.fillWidth: true
+        Layout.preferredHeight: 26
+        color: "transparent"
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 30
+            anchors.rightMargin: 8
+            spacing: 0
+
+            Text {
+                Layout.preferredWidth: 18
+                text: devRow.modelData.active ? "▸" : ""
+                font.family: root.mono
+                font.pixelSize: 12
+                color: root.cPrimary
+            }
+
+            Text {
+                text: devRow.modelData.active ? "(•) " : "( ) "
+                font.family: root.mono
+                font.pixelSize: 12
+                color: devRow.modelData.active ? root.cPrimary : root.cOnSurfaceVariant
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: root.shortName(devRow.modelData.name)
+                font.family: root.mono
+                font.pixelSize: 12
+                font.weight: devRow.modelData.active ? Font.Bold : Font.Normal
+                color: devRow.modelData.active ? root.cPrimary : root.cOnSurfaceVariant
+                elide: Text.ElideRight
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            enabled: !devRow.modelData.active
+            onClicked: {
+                if (devRow.isSource) root.audio.setDefaultSource(devRow.modelData.id)
+                else root.audio.setDefaultSink(devRow.modelData.id)
+            }
+        }
+    }
+
+    // ---- level row: LABEL | bar | percent ----
+    component LevelRow: RowLayout {
+        id: levelRow
+        property string label
+        property real value
+        property bool muted: false
+        Layout.fillWidth: true
+        spacing: 10
+
+        Text {
+            Layout.preferredWidth: 28
+            text: levelRow.label
+            font.family: root.mono
+            font.pixelSize: 13
+            font.weight: Font.Bold
+            color: levelRow.muted ? root.cDestructive : root.cOnSurface
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -6
+                cursorShape: Qt.PointingHandCursor
+                onClicked: levelRow.muteToggle()
+            }
+        }
+
+        LevelBar {
+            value: levelRow.value
+            muted: levelRow.muted
+            onCommit: (v) => levelRow.seek(v)
+        }
+
+        Text {
+            Layout.preferredWidth: 46
+            horizontalAlignment: Text.AlignRight
+            text: levelRow.muted ? "MUTED" : Math.round(levelRow.value * 100) + "%"
+            font.family: root.mono
+            font.pixelSize: levelRow.muted ? 10 : 13
+            font.weight: Font.Bold
+            color: levelRow.muted ? root.cDestructive : root.cOnSurface
+        }
+
+        signal seek(real v)
+        signal muteToggle()
     }
 
     FocusScope {
@@ -105,296 +273,87 @@ PanelWindow {
                 width: parent.width - 32
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
-                anchors.topMargin: 18
-                spacing: 12
+                anchors.topMargin: 16
+                spacing: 10
 
-                component SliderRow: ColumnLayout {
-                    id: sliderRow
-                    property string title
-                    property string iconGlyph
-                    property string valueText
-                    property real val
-                    property bool isMuted
-                    property var onSeek: (v) => {}
-                    property var onMuteToggle: () => {}
+                // ---- top frame: ⌐ audio ─── ¬ ----
+                RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
+                    Corner { isTop: true; isLeft: true }
 
-                        Text {
-                            text: sliderRow.iconGlyph
-                            font.family: root.mdi
-                            font.pixelSize: 18
-                            color: sliderRow.isMuted ? root.cDestructive : root.cPrimary
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: sliderRow.title
-                            font.family: root.mono
-                            font.pixelSize: 14
-                            font.weight: Font.Bold
-                            font.letterSpacing: 0.5
-                            color: root.cOnSurface
-                        }
-
-                        Text {
-                            text: sliderRow.valueText
-                            font.family: root.mono
-                            font.pixelSize: 13
-                            font.weight: Font.Bold
-                            color: root.cOnSurface
-                        }
-
-                        // Mute toggle
-                        Text {
-                            text: sliderRow.isMuted ? "󰝟" : "󰍬"
-                            font.family: root.mdi
-                            font.pixelSize: 14
-                            color: sliderRow.isMuted ? root.cDestructive : root.cOnSurfaceVariant
-
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -6
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: sliderRow.onMuteToggle()
-                            }
-                        }
+                    Text {
+                        text: "audio"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                        font.letterSpacing: 1
+                        color: root.cPrimary
                     }
 
                     Rectangle {
-                        id: track
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 14
-                        color: root.cSurfaceContainerHigh
-                        border.width: 1
-                        border.color: root.cSurfaceContainer
-
-                        // filled portion
-                        Rectangle {
-                            width: Math.max(0, parent.width * Math.min(1.0, sliderRow.val))
-                            height: parent.height
-                            color: sliderRow.isMuted ? root.cDestructive : root.cPrimary
-                        }
-
-                        // hover reveals the target position
-                        Rectangle {
-                            visible: trackArea.containsMouse && !trackArea.pressed
-                            x: Math.max(0, Math.min(parent.width - 6, trackArea.mouseX - 3))
-                            width: 6
-                            height: parent.height
-                            color: Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.25)
-                        }
-
-                        MouseArea {
-                            id: trackArea
-                            anchors.fill: parent
-                            anchors.margins: -8
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: (mouse) => sliderRow.onSeek(mouse.x / parent.width)
-                            onMouseXChanged: if (pressed) sliderRow.onSeek(mouseX / parent.width)
-                        }
+                        Layout.preferredHeight: 2
+                        color: root.cPrimary
                     }
+
+                    Corner { isTop: true; isLeft: false }
                 }
 
-                // ---- Output ----
-                SliderRow {
-                    title: "Output"
-                    iconGlyph: root.sinkIcon()
-                    valueText: root.audio.percentage + "%"
-                    val: root.audio.volume
-                    isMuted: root.audio.muted
-                    onSeek: (v) => root.audio.setVolume(v * 1.0)
-                    onMuteToggle: () => root.audio.toggleMute()
+                // ---- OUT ----
+                LevelRow {
+                    label: "OUT"
+                    value: root.audio.volume
+                    muted: root.audio.muted
+                    onSeek: (v) => root.audio.setVolume(v)
+                    onMuteToggle: root.audio.toggleMute()
                 }
 
-                // ---- Sinks (output devices) ----
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 2
-
-                    Text {
-                        text: "OUTPUT DEVICES (" + root.audio.sinks.length + ")"
-                        font.family: root.mono
-                        font.pixelSize: 9
-                        font.letterSpacing: 1.2
-                        color: root.cOnSurfaceVariant
-                        opacity: 0.85
-                    }
+                    spacing: 0
 
                     Repeater {
                         model: root.audio.sinks
-
-                        Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 42
-                            color: modelData.active
-                                ? Qt.rgba(root.cPrimary.r, root.cPrimary.g, root.cPrimary.b, 0.08)
-                                : devArea.containsMouse
-                                    ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.06)
-                                    : "transparent"
-
-                            // accent bar for the active device
-                            Rectangle {
-                                visible: modelData.active
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                width: 3
-                                color: root.cPrimary
-                            }
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: modelData.active ? 12 : 10
-                                anchors.rightMargin: 10
-                                spacing: 10
-
-                                Text {
-                                    text: modelData.active ? "󰄬" : ""
-                                    font.family: root.mdi
-                                    font.pixelSize: 13
-                                    color: root.cPrimary
-                                    visible: modelData.active
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: modelData.name.replace(/\bHigh Definition Audio Controller\b\s*/g, "").trim()
-                                        || modelData.name
-                                    font.family: root.mono
-                                    font.pixelSize: 11
-                                    font.weight: modelData.active ? Font.Bold : Font.Normal
-                                    color: modelData.active ? root.cPrimary : root.cOnSurface
-                                    elide: Text.ElideRight
-                                }
-
-                                Text {
-                                    visible: modelData.active
-                                    text: "ACTIVE"
-                                    font.family: root.mono
-                                    font.pixelSize: 8
-                                    font.letterSpacing: 1
-                                    color: root.cPrimary
-                                    opacity: 0.9
-                                }
-                            }
-
-                            MouseArea {
-                                id: devArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: if (!modelData.active) root.audio.setDefaultSink(modelData.id)
-                            }
-                        }
+                        DeviceRow { isSource: false }
                     }
                 }
 
-                // ---- Divider ----
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.08)
+                Item { Layout.preferredHeight: 4 }
+
+                // ---- IN ----
+                LevelRow {
+                    label: "IN"
+                    value: root.audio.sourceVolume
+                    muted: root.audio.sourceMuted
+                    onSeek: (v) => root.audio.setSourceVolume(v)
+                    onMuteToggle: root.audio.toggleSourceMute()
                 }
 
-                // ---- Input ----
-                SliderRow {
-                    title: "Input"
-                    iconGlyph: root.audio.sourceMuted ? "󰍭" : "󰍬"
-                    valueText: root.audio.sourcePercentage + "%"
-                    val: root.audio.sourceVolume
-                    isMuted: root.audio.sourceMuted
-                    onSeek: (v) => root.audio.setSourceVolume(v * 1.0)
-                    onMuteToggle: () => root.audio.toggleSourceMute()
-                }
-
-                // ---- Sources (input devices) ----
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 2
-
-                    Text {
-                        text: "INPUT DEVICES (" + root.audio.sources.length + ")"
-                        font.family: root.mono
-                        font.pixelSize: 9
-                        font.letterSpacing: 1.2
-                        color: root.cOnSurfaceVariant
-                        opacity: 0.85
-                    }
+                    spacing: 0
 
                     Repeater {
                         model: root.audio.sources
-
-                        Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 42
-                            color: modelData.active
-                                ? Qt.rgba(root.cPrimary.r, root.cPrimary.g, root.cPrimary.b, 0.08)
-                                : srcArea.containsMouse
-                                    ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.06)
-                                    : "transparent"
-
-                            Rectangle {
-                                visible: modelData.active
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                width: 3
-                                color: root.cPrimary
-                            }
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: modelData.active ? 12 : 10
-                                anchors.rightMargin: 10
-                                spacing: 10
-
-                                Text {
-                                    text: modelData.active ? "󰄬" : ""
-                                    font.family: root.mdi
-                                    font.pixelSize: 13
-                                    color: root.cPrimary
-                                    visible: modelData.active
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: modelData.name.replace(/\bHigh Definition Audio Controller\b\s*/g, "").trim()
-                                        || modelData.name
-                                    font.family: root.mono
-                                    font.pixelSize: 11
-                                    font.weight: modelData.active ? Font.Bold : Font.Normal
-                                    color: modelData.active ? root.cPrimary : root.cOnSurface
-                                    elide: Text.ElideRight
-                                }
-
-                                Text {
-                                    visible: modelData.active
-                                    text: "ACTIVE"
-                                    font.family: root.mono
-                                    font.pixelSize: 8
-                                    font.letterSpacing: 1
-                                    color: root.cPrimary
-                                    opacity: 0.9
-                                }
-                            }
-
-                            MouseArea {
-                                id: srcArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: if (!modelData.active) root.audio.setDefaultSource(modelData.id)
-                            }
-                        }
+                        DeviceRow { isSource: true }
                     }
+                }
+
+                // ---- bottom frame: ∟ ──── ⌐ ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Corner { isTop: false; isLeft: true }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 2
+                        color: root.cPrimary
+                    }
+
+                    Corner { isTop: false; isLeft: false }
                 }
             }
         }
