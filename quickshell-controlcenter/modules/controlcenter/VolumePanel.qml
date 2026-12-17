@@ -32,7 +32,8 @@ PanelWindow {
         ?? Quickshell.screens[0]
 
     anchors { top: true; right: true }
-    margins { right: 12; top: 12 }
+    // bar tinggi 42px di y=0 - panel mulai di bawahnya
+    margins { right: 12; top: 54 }
 
     implicitWidth: 340
     implicitHeight: content.implicitHeight + 32
