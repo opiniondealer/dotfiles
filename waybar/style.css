@@ -277,11 +277,12 @@ tooltip label {
 /* ===== spacing override ===== */
 /* clock + todoist satu grup: rapatkan tanpa mengubah jarak pill lain */
 #clock { padding-right: 0px; }
-#custom-controlcenter { padding-left: 4px; padding-right: 12px; }
+/* semua gap antar icon di pill kanan = 12px (6+6), ujung luar tetap lega */
+#custom-controlcenter { padding-left: 6px; padding-right: 12px; }
 #custom-shortcuts { padding-left: 10px; padding-right: 6px; margin: 6px 0 6px 0; }
-#custom-volume { padding-left: 7px; padding-right: 8px; margin: 6px 0 6px 0; }
-#bluetooth { padding-left: 6px; padding-right: 4px; margin: 6px 0 6px 0; }
-#network { padding-left: 4px; padding-right: 6px; margin: 6px 0 6px 0; }
+#custom-volume { padding-left: 6px; padding-right: 6px; margin: 6px 0 6px 0; }
+#bluetooth { padding-left: 6px; padding-right: 6px; margin: 6px 0 6px 0; }
+#network { padding-left: 6px; padding-right: 6px; margin: 6px 0 6px 0; }
 #battery { padding-left: 6px; padding-right: 6px; margin: 6px 0 6px 0; }
 
 /* ===== tray ===== */
