@@ -3,6 +3,7 @@
     "layer": "top",
     "position": "top",
     "height": 42,
+    "margin-top": 8,
     "margin-left": 4,
     "margin-right": 4,
     "exclusive": true,
