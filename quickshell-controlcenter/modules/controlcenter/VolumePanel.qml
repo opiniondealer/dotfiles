@@ -140,7 +140,9 @@ PanelWindow {
         property bool isSource: false
         Layout.fillWidth: true
         Layout.preferredHeight: 26
-        color: "transparent"
+        color: devArea.containsMouse
+            ? Qt.rgba(root.cOnSurface.r, root.cOnSurface.g, root.cOnSurface.b, 0.06)
+            : "transparent"
 
         RowLayout {
             anchors.fill: parent
@@ -175,7 +177,9 @@ PanelWindow {
         }
 
         MouseArea {
+            id: devArea
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             enabled: !devRow.modelData.active
             onClicked: {
